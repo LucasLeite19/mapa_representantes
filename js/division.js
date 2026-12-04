@@ -138,9 +138,18 @@ const DivisionEngine = (() => {
       throw new Error('Malha geográfica do Estado não disponível.');
     }
 
+    // Normaliza estrutura das bases (aceita municipioId/baseMunicipioId e representante/repName)
+    const normalizedBases = bases.map(b => ({
+      ...b,
+      baseMunicipioId: String(b.municipioId !== undefined ? b.municipioId : b.baseMunicipioId),
+      baseMunicipioNome: b.municipioNome || b.baseMunicipioNome || '',
+      representante: b.representante || b.repName || '',
+      cor: b.cor || '#2563EB'
+    }));
+
     // Mapeia centróides das cidades-base
-    const baseCoords = bases.map(b => {
-      const info = centroidIndex.get(String(b.baseMunicipioId));
+    const baseCoords = normalizedBases.map(b => {
+      const info = centroidIndex.get(b.baseMunicipioId);
       return info ? { lat: info.lat, lng: info.lng } : null;
     });
 
@@ -163,10 +172,10 @@ const DivisionEngine = (() => {
       });
     });
 
-    const numBases = bases.length;
+    const numBases = normalizedBases.length;
     const baseIdToRepIdx = new Map();
-    bases.forEach((b, idx) => {
-      baseIdToRepIdx.set(String(b.baseMunicipioId), idx);
+    normalizedBases.forEach((b, idx) => {
+      baseIdToRepIdx.set(b.baseMunicipioId, idx);
     });
 
     // Pesos aditivos (em km) para modo balanceado (Power Diagram / Voronoi Ponderado Contíguo)
@@ -251,18 +260,22 @@ const DivisionEngine = (() => {
 
     const assignments = cities.map((c, i) => {
       const repIdx = result.chosen[i];
+      const assignedBase = normalizedBases[repIdx];
       return {
         municipioId: c.municipioId,
         municipioNome: c.municipioNome,
         repIndex: repIdx,
-        base: bases[repIdx],
+        representante: assignedBase.representante,
+        cor: assignedBase.cor,
+        base: assignedBase,
         distanceKm: Math.round(c.dists[repIdx]),
         geoJson: c.feature
       };
     });
 
-    const stats = bases.map((b, idx) => ({
-      repName: b.repName,
+    const stats = normalizedBases.map((b, idx) => ({
+      repName: b.representante,
+      representante: b.representante,
       baseMunicipioId: b.baseMunicipioId,
       baseMunicipioNome: b.baseMunicipioNome,
       cor: b.cor,
