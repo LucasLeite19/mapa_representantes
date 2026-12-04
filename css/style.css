@@ -735,3 +735,52 @@ html.dark .badge-danger-soft {
 .cursor-wait {
   cursor: wait !important;
 }
+
+/* Toggle Switch Minimalista (Sentinel Cobalt - Dark & Light Mode) */
+.sentinel-switch {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.sentinel-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.sentinel-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: var(--border-strong);
+  border-radius: 9999px;
+  transition: background-color 0.2s ease;
+}
+
+.sentinel-slider::before {
+  content: "";
+  position: absolute;
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sentinel-switch input:checked + .sentinel-slider {
+  background-color: var(--accent);
+}
+
+.sentinel-switch input:checked + .sentinel-slider::before {
+  transform: translateX(18px);
+}
+
+.sentinel-switch input:focus-visible + .sentinel-slider {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}

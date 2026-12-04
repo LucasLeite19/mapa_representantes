@@ -30,6 +30,12 @@ const App = (() => {
     return (window.I18nManager && window.I18nManager.t) ? window.I18nManager.t(key, params) : key;
   }
 
+  function formatGeo(text) {
+    return (window.SettingsManager && window.SettingsManager.formatGeoName)
+      ? window.SettingsManager.formatGeoName(text)
+      : text;
+  }
+
   function persistState() {
     if (window.StorageManager) {
       window.StorageManager.scheduleSave(state);
@@ -42,6 +48,12 @@ const App = (() => {
   async function init() {
     if (window.I18nManager) {
       window.I18nManager.init();
+    }
+    if (window.SettingsManager) {
+      window.SettingsManager.init();
+    }
+    if (window.StorageManager && typeof window.StorageManager.refreshStatusText === 'function') {
+      window.StorageManager.refreshStatusText();
     }
     syncDefaultBrandNamesWithLang();
     MapManager.init();
@@ -198,6 +210,46 @@ const App = (() => {
     });
   }
 
+  function onSettingsChanged(key, value) {
+    if (key === 'stripAccents') {
+      // Atualiza nomes dos Estados no combobox mantendo a seleção atual
+      const selectEstado = document.getElementById('selectEstado');
+      if (selectEstado && state.estados && state.estados.length > 0) {
+        const valorUf = selectEstado.value;
+        Array.from(selectEstado.options).forEach(opt => {
+          if (opt.value && opt.dataset.nome && opt.dataset.sigla) {
+            opt.textContent = `${formatGeo(opt.dataset.nome)} (${opt.dataset.sigla})`;
+          }
+        });
+        selectEstado.value = valorUf;
+      }
+
+      // Atualiza label do modelo Excel e lista de municípios
+      const infoModelo = document.getElementById('infoModeloEstado');
+      if (state.estadoSelecionado) {
+        if (infoModelo) {
+          infoModelo.textContent = t('info_estado_selecionado', {
+            nome: formatGeo(state.estadoSelecionado.nome),
+            sigla: state.estadoSelecionado.sigla
+          });
+        }
+        atualizarSelectMunicipios();
+      }
+
+      renderTabela();
+      atualizarResumoLateral();
+
+      // Re-sincroniza tooltips e popups das cidades cadastradas no mapa
+      const cidadesUnicas = new Set(state.itensCadastrados.map(it => String(it.municipioId)));
+      cidadesUnicas.forEach(mId => {
+        const itensDaCidade = state.itensCadastrados.filter(it => String(it.municipioId) === mId);
+        MapManager.syncMunicipalityLayer(mId, null, itensDaCidade);
+      });
+    } else if (key === 'autoSaveEnabled' && value === true) {
+      persistState();
+    }
+  }
+
   function onLanguageChanged() {
     setAbaAtiva(state.abaAtiva || 'manual');
     syncDefaultBrandNamesWithLang();
@@ -225,7 +277,7 @@ const App = (() => {
     } else {
       if (infoModelo) {
         infoModelo.textContent = t('info_estado_selecionado', {
-          nome: state.estadoSelecionado.nome,
+          nome: formatGeo(state.estadoSelecionado.nome),
           sigla: state.estadoSelecionado.sigla
         });
       }
@@ -480,7 +532,7 @@ const App = (() => {
     }
 
     const closeAllOpenModals = () => {
-      document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados').forEach(m => m.classList.add('hidden'));
+      document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados, #modalConfiguracoes').forEach(m => m.classList.add('hidden'));
       const langMenu = document.getElementById('langDropdownMenu');
       if (langMenu) langMenu.classList.add('hidden');
     };
@@ -496,7 +548,7 @@ const App = (() => {
     });
 
     // Fechar modais ao clicar fora (no fundo escuro do overlay)
-    document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados').forEach(overlay => {
+    document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados, #modalConfiguracoes').forEach(overlay => {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
           overlay.classList.add('hidden');
@@ -717,7 +769,7 @@ const App = (() => {
         opt.value = uf.id;
         opt.dataset.sigla = uf.sigla;
         opt.dataset.nome = uf.nome;
-        opt.textContent = `${uf.nome} (${uf.sigla})`;
+        opt.textContent = `${formatGeo(uf.nome)} (${uf.sigla})`;
         select.appendChild(opt);
       });
     } catch (err) {
@@ -757,7 +809,7 @@ const App = (() => {
     const uf = state.estados.find(e => String(e.id) === String(estadoId));
     if (!uf) return;
     state.estadoSelecionado = uf;
-    infoModelo.textContent = t('info_estado_selecionado', { nome: uf.nome, sigla: uf.sigla });
+    infoModelo.textContent = t('info_estado_selecionado', { nome: formatGeo(uf.nome), sigla: uf.sigla });
     if (!skipSave) persistState();
 
     const bounds = IBGEService.getEstadoBounds(uf.sigla);
@@ -826,14 +878,15 @@ const App = (() => {
       opt.value = m.id;
       opt.dataset.nome = m.nome;
 
+      const nomeExibicao = formatGeo(m.nome);
       const qtdMarcas = contagemPorCidade.get(mId) || 0;
       if (qtdMarcas >= 6) {
         opt.disabled = true;
-        opt.textContent = t('opt_cidade_esgotada', { nome: m.nome });
+        opt.textContent = t('opt_cidade_esgotada', { nome: nomeExibicao });
       } else if (qtdMarcas > 0) {
-        opt.textContent = t('opt_cidade_parcial', { nome: m.nome, n: qtdMarcas });
+        opt.textContent = t('opt_cidade_parcial', { nome: nomeExibicao, n: qtdMarcas });
       } else {
-        opt.textContent = m.nome;
+        opt.textContent = nomeExibicao;
       }
       select.appendChild(opt);
     });
@@ -857,7 +910,7 @@ const App = (() => {
     if (!cardEstadoAtivo) return;
 
     if (state.estadoSelecionado) {
-      cardEstadoAtivo.textContent = `${state.estadoSelecionado.nome} (${state.estadoSelecionado.sigla})`;
+      cardEstadoAtivo.textContent = `${formatGeo(state.estadoSelecionado.nome)} (${state.estadoSelecionado.sigla})`;
       const totalDoEstado = state.municipiosAtuais ? state.municipiosAtuais.length : 0;
       const cadastradasNoEstado = new Set(
         state.itensCadastrados
@@ -1202,8 +1255,13 @@ const App = (() => {
 
     let itens = state.itensCadastrados;
     if (termo) {
+      const strip = (window.SettingsManager && window.SettingsManager.stripSpecialChars)
+        ? window.SettingsManager.stripSpecialChars
+        : (s => s);
+      const termoNorm = strip(termo).toLowerCase();
       itens = itens.filter(it =>
         it.municipioNome.toLowerCase().includes(termo) ||
+        strip(it.municipioNome).toLowerCase().includes(termoNorm) ||
         it.representante.toLowerCase().includes(termo) ||
         it.marcaNome.toLowerCase().includes(termo) ||
         it.estadoSigla.toLowerCase().includes(termo) ||
@@ -1252,7 +1310,7 @@ const App = (() => {
           </span>
         </td>
         <td class="py-3 px-4 font-bold text-black">
-          ${escapeHtml(item.municipioNome)}
+          ${escapeHtml(formatGeo(item.municipioNome))}
         </td>
         <td class="py-3 px-4 text-center whitespace-nowrap">
           <span class="rep-brand-badge brand-${item.marcaId}">
@@ -1774,6 +1832,7 @@ const App = (() => {
   return {
     init,
     onLanguageChanged,
+    onSettingsChanged,
     alterarCorRepresentante,
     abrirModalAlterarCor
   };

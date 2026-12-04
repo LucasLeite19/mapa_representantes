@@ -57,6 +57,13 @@ const StorageManager = (() => {
     });
   }
 
+  function isAutoSaveAllowed() {
+    if (window.SettingsManager && typeof window.SettingsManager.isAutoSaveEnabled === 'function') {
+      return window.SettingsManager.isAutoSaveEnabled();
+    }
+    return true;
+  }
+
   /**
    * Atualiza o indicador visual de status de salvamento na interface
    */
@@ -65,9 +72,21 @@ const StorageManager = (() => {
     const badge = document.getElementById('autoSaveBadge');
     const iconSaving = document.getElementById('autoSaveIconSaving');
     const iconSaved = document.getElementById('autoSaveIconSaved');
+    const iconPaused = document.getElementById('autoSaveIconPaused');
     const textEl = document.getElementById('autoSaveText');
 
     if (!badge || !textEl) return;
+
+    if (!isAutoSaveAllowed() || status === 'paused') {
+      if (iconSaving) iconSaving.classList.add('hidden');
+      if (iconSaved) iconSaved.classList.add('hidden');
+      if (iconPaused) iconPaused.classList.remove('hidden');
+      textEl.setAttribute('data-i18n', 'autosave_paused');
+      textEl.textContent = t('autosave_paused');
+      return;
+    }
+
+    if (iconPaused) iconPaused.classList.add('hidden');
 
     if (status === 'saving') {
       if (iconSaving) iconSaving.classList.remove('hidden');
@@ -149,6 +168,11 @@ const StorageManager = (() => {
    * Agenda um salvamento automático em segundo plano (com debounce leve de 180ms)
    */
   function scheduleSave(stateSnapshot) {
+    if (!isAutoSaveAllowed()) {
+      updateStatusUI('paused');
+      return;
+    }
+
     pendingSnapshot = stateSnapshot;
     hasPendingChanges = true;
     updateStatusUI('saving');
@@ -159,7 +183,7 @@ const StorageManager = (() => {
 
     saveTimer = setTimeout(() => {
       saveTimer = null;
-      if (pendingSnapshot) {
+      if (pendingSnapshot && isAutoSaveAllowed()) {
         writeToIndexedDB(pendingSnapshot);
       }
     }, 180);
@@ -173,8 +197,22 @@ const StorageManager = (() => {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
-    if (hasPendingChanges && pendingSnapshot) {
+    if (hasPendingChanges && pendingSnapshot && isAutoSaveAllowed()) {
       writeToIndexedDB(pendingSnapshot);
+    }
+  }
+
+  function onAutoSaveToggled(enabled) {
+    if (!enabled) {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      pendingSnapshot = null;
+      hasPendingChanges = false;
+      updateStatusUI('paused');
+    } else {
+      updateStatusUI('saved');
     }
   }
 
@@ -236,8 +274,9 @@ const StorageManager = (() => {
     flushPendingSave,
     loadWorkspace,
     clearWorkspace,
-    hasUnsavedChanges: () => hasPendingChanges || isSaving,
-    refreshStatusText: () => updateStatusUI(lastSavedStatus)
+    onAutoSaveToggled,
+    hasUnsavedChanges: () => isAutoSaveAllowed() && (hasPendingChanges || isSaving),
+    refreshStatusText: () => updateStatusUI(isAutoSaveAllowed() ? lastSavedStatus : 'paused')
   };
 })();
 

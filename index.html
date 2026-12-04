@@ -117,6 +117,17 @@
             </button>
           </div>
         </div>
+
+        <!-- Divisor Vertical -->
+        <div class="pill-divider"></div>
+
+        <!-- Botão de Configurações (Engrenagem) -->
+        <button id="btnSettingsToggle" type="button" class="theme-toggle-btn" data-i18n-aria="aria_settings_toggle" data-i18n-title="aria_settings_toggle" aria-label="Configurações do Sistema" title="Configurações do Sistema">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
       </div>
 
     </div>
@@ -527,6 +538,10 @@
                 <svg id="autoSaveIconSaved" class="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
+                <!-- Pausado quando desativado nas configurações -->
+                <svg id="autoSaveIconPaused" class="w-3.5 h-3.5 text-gray-500 hidden flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
                 <span id="autoSaveText" data-i18n="autosave_saved">Salvo automaticamente</span>
               </div>
             </div>
@@ -904,11 +919,69 @@
     </div>
   </div>
 
+  <!-- Modal: Configurações do Sistema -->
+  <div id="modalConfiguracoes" class="fixed inset-0 bg-black bg-opacity-70 backdrop-filter blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center border border-purple-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <div>
+            <h3 data-i18n="modal_config_title" class="text-base font-extrabold text-black">Configurações</h3>
+            <p data-i18n="modal_config_sub" class="text-xs text-gray-500 font-medium">Preferências de formatação e armazenamento local</p>
+          </div>
+        </div>
+        <button id="btnFecharModalConfig" class="text-gray-400 hover:text-black text-2xl font-bold leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-3">
+        <!-- Opção 1: Remover Acentos e Caracteres Especiais -->
+        <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-gray-50 border border-gray-200 cursor-pointer">
+          <div class="space-y-1">
+            <div data-i18n="config_accents_title" class="text-xs font-bold text-black">Remover acentos e caracteres especiais</div>
+            <p data-i18n="config_accents_desc" class="text-[11px] text-gray-600 leading-relaxed font-medium">
+              Padroniza nomes de Estados e Municípios em texto simples (sem acentos, cedilha ou símbolos) na tela e nos arquivos exportados (Excel, PDF e PNG). Ex.: São Paulo → Sao Paulo, Mossoró → Mossoro.
+            </p>
+          </div>
+          <span class="sentinel-switch mt-0.5">
+            <input id="toggleStripAccents" type="checkbox" />
+            <span class="sentinel-slider"></span>
+          </span>
+        </label>
+
+        <!-- Opção 2: Salvamento Automático (IndexedDB) -->
+        <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-gray-50 border border-gray-200 cursor-pointer">
+          <div class="space-y-1">
+            <div data-i18n="config_autosave_title" class="text-xs font-bold text-black">Salvamento automático local (IndexedDB)</div>
+            <p data-i18n="config_autosave_desc" class="text-[11px] text-gray-600 leading-relaxed font-medium">
+              Salva automaticamente seu trabalho em segundo plano neste navegador para continuar de onde parou ao recarregar ou fechar a página.
+            </p>
+          </div>
+          <span class="sentinel-switch mt-0.5">
+            <input id="toggleAutoSave" type="checkbox" checked />
+            <span class="sentinel-slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <div class="pt-2 flex justify-end border-t border-gray-100">
+        <button id="btnConcluirModalConfig" type="button" data-i18n="btn_concluir" class="btn-purple-primary font-bold px-5 py-2 rounded-lg text-xs shadow-sm transition-all">
+          Concluir
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Container de Toasts -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Scripts Modulares da Aplicação -->
   <script src="js/i18n.js"></script>
+  <script src="js/settings.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/ibge.js"></script>
   <script src="js/map.js"></script>

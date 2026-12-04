@@ -39,6 +39,12 @@ const ExcelManager = (() => {
     return yiq < 140;
   }
 
+  function formatGeo(text) {
+    return (window.SettingsManager && window.SettingsManager.formatGeoName)
+      ? window.SettingsManager.formatGeoName(text)
+      : text;
+  }
+
   /**
    * Baixa a Planilha Modelo para o Estado Selecionado com a coluna "Marca" (SheetJS)
    */
@@ -53,7 +59,7 @@ const ExcelManager = (() => {
       return {
         'ID IBGE': m.id,
         'Estado': estadoSigla,
-        'Município': m.nome,
+        'Município': formatGeo(m.nome),
         'Marca': marcaPadrao,
         'Representante': '',
         'Cor Hex': ''
@@ -151,7 +157,7 @@ const ExcelManager = (() => {
       const row = sheet.addRow({
         idIbge: Number(item.municipioId) || item.municipioId,
         estado: item.estadoSigla,
-        municipio: item.municipioNome,
+        municipio: formatGeo(item.municipioNome),
         marca: item.marcaNome,
         representante: item.representante,
         corHex: item.cor
@@ -167,7 +173,7 @@ const ExcelManager = (() => {
       // Estado
       const cellEstado = row.getCell('estado');
       cellEstado.alignment = { vertical: 'middle', horizontal: 'center' };
-      cellEstado.font = { bold: true, size: 10, color: { argb: 'FF7C3AED' } };
+      cellEstado.font = { bold: true, size: 10, color: { argb: 'FF2563EB' } };
 
       // Município
       const cellMun = row.getCell('municipio');
@@ -393,7 +399,7 @@ const ExcelManager = (() => {
       if (!g.cidades.has(cod)) {
         g.cidades.set(cod, {
           id: it.municipioId,
-          nome: it.municipioNome,
+          nome: formatGeo(it.municipioNome),
           codarea: cod,
           cor: it.cor || '#6B7280'
         });
@@ -653,7 +659,7 @@ const ExcelManager = (() => {
     ctx.restore();
 
     // Passo 5: Cabeçalho Corporativo na Imagem (PNG)
-    const estadoNome = (estadoInfo ? estadoInfo.nome : 'ESTADO').toUpperCase();
+    const estadoNome = formatGeo(estadoInfo ? estadoInfo.nome : 'ESTADO').toUpperCase();
     ctx.save();
     ctx.fillStyle = '#0F172A'; // Navy Corporativo
     ctx.font = 'bold 44px Helvetica, Arial, sans-serif';

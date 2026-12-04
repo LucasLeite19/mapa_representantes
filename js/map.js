@@ -147,6 +147,12 @@ const MapManager = (() => {
     municipalDivisionsLayer.setStyle(style);
   }
 
+  function formatGeo(text) {
+    return (window.SettingsManager && window.SettingsManager.formatGeoName)
+      ? window.SettingsManager.formatGeoName(text)
+      : text;
+  }
+
   /**
    * Configura o DESTAQUE DO ESTADO e as DIVISÕES MUNICIPAIS DETALHADAS
    */
@@ -164,8 +170,8 @@ const MapManager = (() => {
           const codArea = String(feature.properties ? (feature.properties.codarea || '') : '');
           const nomeCidade = municipiosMap.get(codArea) || 'Município';
 
-          // Tooltip ao passar o mouse sobre a cidade não cadastrada
-          layer.bindTooltip(nomeCidade, {
+          // Tooltip dinâmico ao passar o mouse sobre a cidade não cadastrada
+          layer.bindTooltip(() => formatGeo(nomeCidade), {
             permanent: false,
             direction: 'center',
             className: 'city-hover-tooltip'
@@ -343,7 +349,7 @@ const MapManager = (() => {
     const nomesReps = [...new Set(itensDaCidade.map(it => it.representante))].join(', ');
     return `
       <div class="rep-compact-label">
-        <span class="rep-compact-city">${escapeHtml(cidadeNome)}</span>
+        <span class="rep-compact-city">${escapeHtml(formatGeo(cidadeNome))}</span>
         <span class="rep-compact-rep">${escapeHtml(nomesReps)}</span>
       </div>
     `;
@@ -378,7 +384,7 @@ const MapManager = (() => {
     return `
       <div class="rep-marker-label">
         <div class="rep-marker-city-title flex items-center justify-between">
-          <span>${escapeHtml(cidadeNome)}</span>
+          <span>${escapeHtml(formatGeo(cidadeNome))}</span>
           <span class="text-[9px] font-semibold text-blue-400 ml-2">${t('popup_marcas_count', { n: itensDaCidade.length })}</span>
         </div>
         <div class="flex flex-col gap-0.5">
