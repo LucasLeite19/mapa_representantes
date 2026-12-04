@@ -23,8 +23,15 @@ const App = (() => {
     nextSeqId: 1,
     previewGeoJson: null,
     isExporting: false,
-    abaAtiva: 'manual'
+    abaAtiva: 'manual',
+    basesSugestao: [],
+    brushBaseId: null
   };
+
+  const SUG_PALETTE = [
+    '#2563EB', '#F59E0B', '#10B981', '#E11D48',
+    '#8B5CF6', '#06B6D4', '#EA580C', '#EC4899'
+  ];
 
   function t(key, params = {}) {
     return (window.I18nManager && window.I18nManager.t) ? window.I18nManager.t(key, params) : key;
@@ -57,13 +64,18 @@ const App = (() => {
     }
     syncDefaultBrandNamesWithLang();
     MapManager.init();
+    MapManager.setRegisteredCityClickHandler(handleRegisteredCityClick);
     bindEvents();
     renderSelectMarcas();
     setCorAtual(getRandomColor());
+    const inputCorBase = document.getElementById('inputCorBase');
+    if (inputCorBase) inputCorBase.value = SUG_PALETTE[0];
     await carregarEstados();
     await restaurarTrabalhoSalvo();
     syncDefaultBrandNamesWithLang();
     renderSelectMarcas();
+    renderListaBases();
+    renderBrushPills();
     renderTabela();
     atualizarMetricas();
     atualizarResumoLateral();
@@ -138,6 +150,8 @@ const App = (() => {
 
     MapManager.clearPreview();
     MapManager.clearStateHighlight();
+    MapManager.clearBaseMarkers();
+    MapManager.setBrushCursor(false);
     MapManager.resetToBrasil();
 
     state.itensCadastrados = [];
@@ -148,6 +162,8 @@ const App = (() => {
     state.previewGeoJson = null;
     state.malhaEstado = null;
     state.malhaMunicipios = null;
+    state.basesSugestao = [];
+    state.brushBaseId = null;
     state.marcas = [
       { id: 1, nome: `${t('brand_default_prefix')} 1` },
       { id: 2, nome: `${t('brand_default_prefix')} 2` },
@@ -159,11 +175,18 @@ const App = (() => {
 
     const selectEstado = document.getElementById('selectEstado');
     if (selectEstado) selectEstado.value = '';
+    const selectEstadoSug = document.getElementById('selectEstadoSug');
+    if (selectEstadoSug) selectEstadoSug.value = '';
 
     const selectMunicipio = document.getElementById('selectMunicipio');
     if (selectMunicipio) {
       selectMunicipio.innerHTML = `<option value="">${t('opt_selecione_estado_primeiro')}</option>`;
       selectMunicipio.disabled = true;
+    }
+    const selectCidadeBase = document.getElementById('selectCidadeBase');
+    if (selectCidadeBase) {
+      selectCidadeBase.innerHTML = `<option value="">${t('opt_selecione_estado_primeiro')}</option>`;
+      selectCidadeBase.disabled = true;
     }
 
     const labelTotal = document.getElementById('labelTotalMunicipios');
@@ -179,6 +202,8 @@ const App = (() => {
     if (inputBusca) inputBusca.value = '';
 
     renderSelectMarcas(null);
+    renderListaBases();
+    renderBrushPills();
     renderTabela();
     atualizarMetricas();
     atualizarResumoLateral();
@@ -212,17 +237,19 @@ const App = (() => {
 
   function onSettingsChanged(key, value) {
     if (key === 'stripAccents') {
-      // Atualiza nomes dos Estados no combobox mantendo a seleção atual
-      const selectEstado = document.getElementById('selectEstado');
-      if (selectEstado && state.estados && state.estados.length > 0) {
-        const valorUf = selectEstado.value;
-        Array.from(selectEstado.options).forEach(opt => {
-          if (opt.value && opt.dataset.nome && opt.dataset.sigla) {
-            opt.textContent = `${formatGeo(opt.dataset.nome)} (${opt.dataset.sigla})`;
-          }
-        });
-        selectEstado.value = valorUf;
-      }
+      // Atualiza nomes dos Estados nos comboboxes mantendo a seleção atual
+      ['selectEstado', 'selectEstadoSug'].forEach(selId => {
+        const selectEl = document.getElementById(selId);
+        if (selectEl && state.estados && state.estados.length > 0) {
+          const valorUf = selectEl.value;
+          Array.from(selectEl.options).forEach(opt => {
+            if (opt.value && opt.dataset.nome && opt.dataset.sigla) {
+              opt.textContent = `${formatGeo(opt.dataset.nome)} (${opt.dataset.sigla})`;
+            }
+          });
+          selectEl.value = valorUf;
+        }
+      });
 
       // Atualiza label do modelo Excel e lista de municípios
       const infoModelo = document.getElementById('infoModeloEstado');
@@ -234,8 +261,12 @@ const App = (() => {
           });
         }
         atualizarSelectMunicipios();
+        atualizarSelectCidadeBase();
       }
 
+      renderListaBases();
+      renderBrushPills();
+      syncBaseMarkersOnMap();
       renderTabela();
       atualizarResumoLateral();
 
@@ -257,20 +288,26 @@ const App = (() => {
       window.StorageManager.refreshStatusText();
     }
 
-    // Atualiza o primeiro item de selectEstado
-    const selectEstado = document.getElementById('selectEstado');
-    if (selectEstado && selectEstado.options.length > 0 && selectEstado.options[0].value === '') {
-      selectEstado.options[0].textContent = t('opt_selecione_estado');
-    }
+    // Atualiza o primeiro item de selectEstado e selectEstadoSug
+    ['selectEstado', 'selectEstadoSug'].forEach(selId => {
+      const sel = document.getElementById(selId);
+      if (sel && sel.options.length > 0 && sel.options[0].value === '') {
+        sel.options[0].textContent = t('opt_selecione_estado');
+      }
+    });
 
-    // Atualiza o selectMunicipio e labels
+    // Atualiza o selectMunicipio, selectCidadeBase e labels
     const selectMunicipio = document.getElementById('selectMunicipio');
+    const selectCidadeBase = document.getElementById('selectCidadeBase');
     const labelTotal = document.getElementById('labelTotalMunicipios');
     const infoModelo = document.getElementById('infoModeloEstado');
 
     if (!state.estadoSelecionado) {
       if (selectMunicipio) {
         selectMunicipio.innerHTML = `<option value="">${t('opt_selecione_estado_primeiro')}</option>`;
+      }
+      if (selectCidadeBase) {
+        selectCidadeBase.innerHTML = `<option value="">${t('opt_selecione_estado_primeiro')}</option>`;
       }
       if (infoModelo) infoModelo.textContent = t('info_nenhum_estado');
       if (labelTotal) labelTotal.textContent = '';
@@ -285,9 +322,12 @@ const App = (() => {
         labelTotal.textContent = t('label_qtd_municipios', { n: state.municipiosAtuais.length });
       }
       atualizarSelectMunicipios();
+      atualizarSelectCidadeBase();
     }
 
     renderSelectMarcas(selectMunicipio ? selectMunicipio.value : null);
+    renderListaBases();
+    renderBrushPills();
     renderTabela();
     atualizarResumoLateral();
 
@@ -333,42 +373,63 @@ const App = (() => {
     if (primeiraDisponivel) {
       select.value = primeiraDisponivel.value;
     }
+
+    // Mantém o seletor de Marca da aba Sugestão de Divisões sincronizado
+    const selectMarcaSug = document.getElementById('selectMarcaSug');
+    if (selectMarcaSug) {
+      const prevVal = selectMarcaSug.value;
+      selectMarcaSug.innerHTML = '';
+      state.marcas.forEach(marca => {
+        const opt = document.createElement('option');
+        opt.value = marca.id;
+        opt.textContent = marca.nome;
+        selectMarcaSug.appendChild(opt);
+      });
+      if (prevVal && state.marcas.some(m => String(m.id) === String(prevVal))) {
+        selectMarcaSug.value = prevVal;
+      }
+    }
   }
 
   /**
-   * Alterna entre modo manual e modo importar excel
+   * Alterna entre modo manual, modo importar excel e sugestão de divisões
    */
   function setAbaAtiva(modo) {
     state.abaAtiva = modo;
     const contentManual = document.getElementById('contentManual');
     const contentMassa = document.getElementById('contentMassa');
+    const contentSugestoes = document.getElementById('contentSugestoes');
     const navBtnManual = document.getElementById('navBtnManual');
     const navBtnExcel = document.getElementById('navBtnExcel');
+    const navBtnSugestoes = document.getElementById('navBtnSugestoes');
     const cardHeaderTitle = document.getElementById('cardHeaderTitle');
 
     const activeClasses = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition-all nav-btn-active';
     const inactiveClasses = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition-all nav-btn-inactive';
 
-    if (modo === 'manual') {
-      if (contentManual) contentManual.classList.remove('hidden');
-      if (contentMassa) contentMassa.classList.add('hidden');
-      if (cardHeaderTitle) {
-        cardHeaderTitle.setAttribute('data-i18n', 'card_title_manual');
-        cardHeaderTitle.textContent = t('card_title_manual');
-      }
+    if (contentManual) contentManual.classList.toggle('hidden', modo !== 'manual');
+    if (contentMassa) contentMassa.classList.toggle('hidden', modo !== 'massa');
+    if (contentSugestoes) contentSugestoes.classList.toggle('hidden', modo !== 'sugestoes');
 
-      if (navBtnManual) navBtnManual.className = activeClasses;
-      if (navBtnExcel) navBtnExcel.className = inactiveClasses;
+    if (navBtnManual) navBtnManual.className = modo === 'manual' ? activeClasses : inactiveClasses;
+    if (navBtnExcel) navBtnExcel.className = modo === 'massa' ? activeClasses : inactiveClasses;
+    if (navBtnSugestoes) navBtnSugestoes.className = modo === 'sugestoes' ? activeClasses : inactiveClasses;
+
+    if (cardHeaderTitle) {
+      const titleKey =
+        modo === 'manual' ? 'card_title_manual' :
+        modo === 'massa' ? 'card_title_massa' :
+        'card_title_sugestoes';
+      cardHeaderTitle.setAttribute('data-i18n', titleKey);
+      cardHeaderTitle.textContent = t(titleKey);
+    }
+
+    if (modo !== 'sugestoes') {
+      desativarPincel();
     } else {
-      if (contentMassa) contentMassa.classList.remove('hidden');
-      if (contentManual) contentManual.classList.add('hidden');
-      if (cardHeaderTitle) {
-        cardHeaderTitle.setAttribute('data-i18n', 'card_title_massa');
-        cardHeaderTitle.textContent = t('card_title_massa');
-      }
-
-      if (navBtnExcel) navBtnExcel.className = activeClasses;
-      if (navBtnManual) navBtnManual.className = inactiveClasses;
+      renderListaBases();
+      renderBrushPills();
+      syncBaseMarkersOnMap();
     }
   }
 
@@ -389,10 +450,7 @@ const App = (() => {
       navBtnExcel.addEventListener('click', () => setAbaAtiva('massa'));
     }
     if (navBtnSugestoes) {
-      navBtnSugestoes.addEventListener('click', () => {
-        const modal = document.getElementById('modalSugestoes');
-        if (modal) modal.classList.remove('hidden');
-      });
+      navBtnSugestoes.addEventListener('click', () => setAbaAtiva('sugestoes'));
     }
     if (navBtnAjuda) {
       navBtnAjuda.addEventListener('click', () => {
@@ -401,18 +459,66 @@ const App = (() => {
       });
     }
 
-    // Fechar modais de Sugestão e Ajuda
-    const btnFecharSugestoes = document.getElementById('btnFecharModalSugestoes');
-    if (btnFecharSugestoes) {
-      btnFecharSugestoes.addEventListener('click', () => {
-        document.getElementById('modalSugestoes').classList.add('hidden');
-      });
-    }
+    // Fechar modal de Ajuda
     const btnFecharAjuda = document.getElementById('btnFecharModalAjuda');
     if (btnFecharAjuda) {
       btnFecharAjuda.addEventListener('click', () => {
         document.getElementById('modalAjuda').classList.add('hidden');
       });
+    }
+
+    // Controles da Aba Sugestão de Divisões
+    const selectEstadoSug = document.getElementById('selectEstadoSug');
+    if (selectEstadoSug) {
+      selectEstadoSug.addEventListener('change', (e) => {
+        const mainSel = document.getElementById('selectEstado');
+        if (mainSel) mainSel.value = e.target.value;
+        onEstadoChange(e.target.value);
+      });
+    }
+
+    const selectMarcaSug = document.getElementById('selectMarcaSug');
+    if (selectMarcaSug) {
+      selectMarcaSug.addEventListener('change', () => {
+        renderListaBases();
+        renderBrushPills();
+      });
+    }
+
+    const btnAddBase = document.getElementById('btnAddBase');
+    if (btnAddBase) {
+      btnAddBase.addEventListener('click', adicionarBaseSugestao);
+    }
+
+    const inputRepBase = document.getElementById('inputRepBase');
+    if (inputRepBase) {
+      inputRepBase.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          adicionarBaseSugestao();
+        }
+      });
+    }
+
+    const btnLimparBases = document.getElementById('btnLimparBases');
+    if (btnLimparBases) {
+      btnLimparBases.addEventListener('click', () => {
+        state.basesSugestao = [];
+        desativarPincel();
+        MapManager.clearBaseMarkers();
+        renderListaBases();
+        renderBrushPills();
+      });
+    }
+
+    const btnGerarSugestao = document.getElementById('btnGerarSugestao');
+    if (btnGerarSugestao) {
+      btnGerarSugestao.addEventListener('click', gerarSugestaoDivisao);
+    }
+
+    const btnDesativarPincel = document.getElementById('btnDesativarPincel');
+    if (btnDesativarPincel) {
+      btnDesativarPincel.addEventListener('click', desativarPincel);
     }
 
     // Seletor de Estados
@@ -532,7 +638,7 @@ const App = (() => {
     }
 
     const closeAllOpenModals = () => {
-      document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados, #modalConfiguracoes').forEach(m => m.classList.add('hidden'));
+      document.querySelectorAll('#modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados, #modalConfiguracoes').forEach(m => m.classList.add('hidden'));
       const langMenu = document.getElementById('langDropdownMenu');
       if (langMenu) langMenu.classList.add('hidden');
     };
@@ -543,12 +649,15 @@ const App = (() => {
         if (wrapper && wrapper.classList.contains('map-fullscreen')) {
           MapManager.toggleFullScreen();
         }
+        if (state.brushBaseId) {
+          desativarPincel();
+        }
         closeAllOpenModals();
       }
     });
 
     // Fechar modais ao clicar fora (no fundo escuro do overlay)
-    document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados, #modalConfiguracoes').forEach(overlay => {
+    document.querySelectorAll('#modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados, #modalConfiguracoes').forEach(overlay => {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
           overlay.classList.add('hidden');
@@ -759,22 +868,28 @@ const App = (() => {
    */
   async function carregarEstados() {
     const select = document.getElementById('selectEstado');
+    const selectSug = document.getElementById('selectEstadoSug');
     try {
       const estados = await IBGEService.getEstados();
       state.estados = estados;
 
-      select.innerHTML = `<option value="">${t('opt_selecione_estado')}</option>`;
-      estados.forEach(uf => {
-        const opt = document.createElement('option');
-        opt.value = uf.id;
-        opt.dataset.sigla = uf.sigla;
-        opt.dataset.nome = uf.nome;
-        opt.textContent = `${formatGeo(uf.nome)} (${uf.sigla})`;
-        select.appendChild(opt);
+      [select, selectSug].forEach(sel => {
+        if (!sel) return;
+        sel.innerHTML = `<option value="">${t('opt_selecione_estado')}</option>`;
+        estados.forEach(uf => {
+          const opt = document.createElement('option');
+          opt.value = uf.id;
+          opt.dataset.sigla = uf.sigla;
+          opt.dataset.nome = uf.nome;
+          opt.textContent = `${formatGeo(uf.nome)} (${uf.sigla})`;
+          sel.appendChild(opt);
+        });
       });
     } catch (err) {
       console.error(err);
-      select.innerHTML = `<option value="">${t('opt_erro_estados')}</option>`;
+      [select, selectSug].forEach(sel => {
+        if (sel) sel.innerHTML = `<option value="">${t('opt_erro_estados')}</option>`;
+      });
       showToast(t('toast_erro_estados'), 'error');
     }
   }
@@ -783,9 +898,29 @@ const App = (() => {
    * Ação ao trocar o Estado selecionado
    */
   async function onEstadoChange(estadoId, skipSave = false) {
+    const selectEstado = document.getElementById('selectEstado');
+    const selectEstadoSug = document.getElementById('selectEstadoSug');
     const selectMunicipio = document.getElementById('selectMunicipio');
+    const selectCidadeBase = document.getElementById('selectCidadeBase');
     const labelTotal = document.getElementById('labelTotalMunicipios');
     const infoModelo = document.getElementById('infoModeloEstado');
+
+    const mudouEstado = !state.estadoSelecionado || String(state.estadoSelecionado.id) !== String(estadoId || '');
+
+    if (selectEstado && String(selectEstado.value) !== String(estadoId || '')) {
+      selectEstado.value = estadoId || '';
+    }
+    if (selectEstadoSug && String(selectEstadoSug.value) !== String(estadoId || '')) {
+      selectEstadoSug.value = estadoId || '';
+    }
+
+    if (mudouEstado) {
+      state.basesSugestao = [];
+      desativarPincel();
+      MapManager.clearBaseMarkers();
+      renderListaBases();
+      renderBrushPills();
+    }
 
     MapManager.clearPreview();
     MapManager.clearStateHighlight();
@@ -797,6 +932,10 @@ const App = (() => {
       state.estadoBounds = null;
       selectMunicipio.innerHTML = `<option value="">${t('opt_selecione_estado_primeiro')}</option>`;
       selectMunicipio.disabled = true;
+      if (selectCidadeBase) {
+        selectCidadeBase.innerHTML = `<option value="">${t('opt_selecione_estado_primeiro')}</option>`;
+        selectCidadeBase.disabled = true;
+      }
       labelTotal.textContent = '';
       infoModelo.textContent = t('info_nenhum_estado');
       MapManager.resetToBrasil();
@@ -820,12 +959,17 @@ const App = (() => {
 
     selectMunicipio.disabled = true;
     selectMunicipio.innerHTML = `<option value="">${t('opt_carregando_municipios')}</option>`;
+    if (selectCidadeBase) {
+      selectCidadeBase.disabled = true;
+      selectCidadeBase.innerHTML = `<option value="">${t('opt_carregando_municipios')}</option>`;
+    }
     labelTotal.textContent = t('label_carregando_malhas');
 
     try {
       const municipios = await IBGEService.getMunicipios(uf.id);
       state.municipiosAtuais = municipios;
       atualizarSelectMunicipios();
+      atualizarSelectCidadeBase();
       labelTotal.textContent = t('label_qtd_municipios', { n: municipios.length });
 
       const municipiosMap = new Map();
@@ -846,18 +990,38 @@ const App = (() => {
       state.malhaMunicipios = malhaMunicipios;
 
       MapManager.setStateHighlight(malhaEstado, malhaMunicipios, municipiosMap, (clickedMunicipioId) => {
-        if (selectMunicipio && clickedMunicipioId) {
+        if (!clickedMunicipioId) return;
+        if (state.abaAtiva === 'sugestoes') {
+          if (state.brushBaseId) {
+            aplicarPincelNaCidade(clickedMunicipioId);
+          } else {
+            const selBase = document.getElementById('selectCidadeBase');
+            if (selBase) {
+              selBase.value = clickedMunicipioId;
+              const inpRep = document.getElementById('inputRepBase');
+              if (inpRep && !inpRep.value.trim()) inpRep.focus();
+            }
+          }
+          return;
+        }
+        if (selectMunicipio) {
           selectMunicipio.value = clickedMunicipioId;
           onMunicipioChange(clickedMunicipioId);
         }
       });
 
+      syncBaseMarkersOnMap();
+
     } catch (err) {
       console.error(err);
       selectMunicipio.innerHTML = `<option value="">${t('opt_erro_municipios')}</option>`;
+      if (selectCidadeBase) {
+        selectCidadeBase.innerHTML = `<option value="">${t('opt_erro_municipios')}</option>`;
+      }
       showToast(t('toast_erro_ibge_uf'), 'error');
     } finally {
       selectMunicipio.disabled = false;
+      if (selectCidadeBase) selectCidadeBase.disabled = false;
     }
   }
 
@@ -1767,6 +1931,472 @@ const App = (() => {
       btnText.textContent = t('btn_baixar_pacote');
       btn.classList.remove('opacity-75', 'cursor-wait');
     }
+  }
+
+  // =========================================================================
+  // MÓDULO: SUGESTÃO AUTOMÁTICA DE DIVISÕES & AJUSTE FINO (PINCEL NO MAPA)
+  // =========================================================================
+
+  function atualizarSelectCidadeBase() {
+    const select = document.getElementById('selectCidadeBase');
+    if (!select) return;
+    const prev = select.value;
+    select.innerHTML = `<option value="">${t('sug_opt_cidade_base')}</option>`;
+    (state.municipiosAtuais || []).forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.dataset.nome = m.nome;
+      opt.textContent = formatGeo(m.nome);
+      select.appendChild(opt);
+    });
+    if (prev && state.municipiosAtuais.some(m => String(m.id) === String(prev))) {
+      select.value = prev;
+    }
+  }
+
+  function getMarcaSugSelecionada() {
+    const sel = document.getElementById('selectMarcaSug');
+    const id = sel ? Number(sel.value) : 1;
+    return state.marcas.find(m => m.id === id) || state.marcas[0] || { id: 1, nome: `${t('brand_default_prefix')} 1` };
+  }
+
+  function getContagemPorRepNaMarcaAtual() {
+    const counts = new Map();
+    if (!state.estadoSelecionado) return counts;
+    const marca = getMarcaSugSelecionada();
+    state.itensCadastrados.forEach(it => {
+      if (it.estadoSigla === state.estadoSelecionado.sigla && Number(it.marcaId) === Number(marca.id)) {
+        const key = it.representante.trim().toLowerCase();
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+    });
+    return counts;
+  }
+
+  function adicionarBaseSugestao() {
+    if (!state.estadoSelecionado) {
+      showToast(t('sug_toast_sel_estado'), 'warning');
+      return;
+    }
+
+    const inputRep = document.getElementById('inputRepBase');
+    const selectCidade = document.getElementById('selectCidadeBase');
+    const inputCor = document.getElementById('inputCorBase');
+
+    const repNome = inputRep ? inputRep.value.trim() : '';
+    const munId = selectCidade ? String(selectCidade.value) : '';
+    const cor = (inputCor && inputCor.value ? inputCor.value : SUG_PALETTE[0]).toUpperCase();
+
+    if (!repNome) {
+      showToast(t('sug_toast_digite_rep'), 'warning');
+      if (inputRep) inputRep.focus();
+      return;
+    }
+    if (!munId) {
+      showToast(t('sug_toast_sel_cidade'), 'warning');
+      if (selectCidade) selectCidade.focus();
+      return;
+    }
+
+    const duplicada = state.basesSugestao.some(
+      b => String(b.municipioId) === munId || b.representante.trim().toLowerCase() === repNome.toLowerCase()
+    );
+    if (duplicada) {
+      showToast(t('sug_toast_base_duplicada'), 'warning');
+      return;
+    }
+
+    const munObj = state.municipiosAtuais.find(m => String(m.id) === munId);
+    const munNome = munObj ? munObj.nome : (selectCidade.options[selectCidade.selectedIndex]?.dataset.nome || munId);
+
+    state.basesSugestao.push({
+      id: `base-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      representante: repNome,
+      cor,
+      municipioId: munId,
+      municipioNome: munNome
+    });
+
+    if (inputRep) inputRep.value = '';
+    if (selectCidade) selectCidade.value = '';
+    if (inputCor) {
+      const nextColor = SUG_PALETTE[state.basesSugestao.length % SUG_PALETTE.length];
+      inputCor.value = nextColor;
+    }
+
+    renderListaBases();
+    renderBrushPills();
+    syncBaseMarkersOnMap();
+  }
+
+  function removerBaseSugestao(baseId) {
+    state.basesSugestao = state.basesSugestao.filter(b => b.id !== baseId);
+    if (state.brushBaseId === baseId) {
+      desativarPincel();
+    }
+    renderListaBases();
+    renderBrushPills();
+    syncBaseMarkersOnMap();
+  }
+
+  function renderListaBases() {
+    const container = document.getElementById('listaBasesSugestao');
+    const btnLimpar = document.getElementById('btnLimparBases');
+    if (!container) return;
+
+    if (btnLimpar) {
+      btnLimpar.classList.toggle('hidden', state.basesSugestao.length === 0);
+    }
+
+    if (state.basesSugestao.length === 0) {
+      container.innerHTML = `<p data-i18n="sug_bases_empty" class="text-[11px] text-gray-500 italic text-center py-2">${t('sug_bases_empty')}</p>`;
+      return;
+    }
+
+    const counts = getContagemPorRepNaMarcaAtual();
+    container.innerHTML = '';
+
+    state.basesSugestao.forEach(base => {
+      const qtd = counts.get(base.representante.trim().toLowerCase()) || 0;
+      const card = document.createElement('div');
+      card.className = 'sug-base-card';
+      card.innerHTML = `
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <span class="w-3.5 h-3.5 rounded-full flex-shrink-0 border border-white/60 shadow-xs" style="background-color: ${base.cor};"></span>
+          <div class="min-w-0 flex-1 leading-tight">
+            <div class="text-xs font-bold text-black truncate">${escapeHtml(base.representante)}</div>
+            <div class="text-[10px] text-gray-500 font-semibold truncate">★ ${escapeHtml(formatGeo(base.municipioNome))}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          ${qtd > 0 ? `<span class="sug-base-count-badge">${t('sug_base_city_count', { n: qtd })}</span>` : ''}
+          <button type="button" class="btn-remove-base p-1 text-gray-400 hover:text-black rounded transition-colors" data-base-id="${base.id}" title="${t('sug_btn_remove_base')}">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      `;
+      const btnRem = card.querySelector('.btn-remove-base');
+      if (btnRem) {
+        btnRem.addEventListener('click', () => removerBaseSugestao(base.id));
+      }
+      container.appendChild(card);
+    });
+  }
+
+  function syncBaseMarkersOnMap() {
+    if (!state.malhaMunicipios || !window.DivisionEngine || state.basesSugestao.length === 0) {
+      MapManager.clearBaseMarkers();
+      return;
+    }
+    const centroids = window.DivisionEngine.buildCentroidIndex(state.malhaMunicipios);
+    const markersData = [];
+    state.basesSugestao.forEach(b => {
+      const c = centroids.get(String(b.municipioId));
+      if (c) {
+        markersData.push({
+          lat: c.lat,
+          lng: c.lng,
+          cor: b.cor,
+          representante: b.representante,
+          cidadeNome: b.municipioNome
+        });
+      }
+    });
+    MapManager.setBaseMarkers(markersData);
+  }
+
+  function getRepresentantesDisponiveisParaPincel() {
+    const list = [];
+    const seen = new Set();
+
+    state.basesSugestao.forEach(b => {
+      const key = b.representante.trim().toLowerCase();
+      seen.add(key);
+      list.push({
+        id: b.id,
+        representante: b.representante,
+        cor: b.cor,
+        baseCidade: b.municipioNome
+      });
+    });
+
+    if (state.estadoSelecionado) {
+      const marca = getMarcaSugSelecionada();
+      state.itensCadastrados.forEach(it => {
+        if (it.estadoSigla === state.estadoSelecionado.sigla && Number(it.marcaId) === Number(marca.id)) {
+          const key = it.representante.trim().toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            list.push({
+              id: `rep-${key}`,
+              representante: it.representante,
+              cor: it.cor,
+              baseCidade: null
+            });
+          }
+        }
+      });
+    }
+
+    return list;
+  }
+
+  function renderBrushPills() {
+    const container = document.getElementById('brushPillsContainer');
+    const banner = document.getElementById('brushActiveBanner');
+    const btnOff = document.getElementById('btnDesativarPincel');
+    if (!container) return;
+
+    const reps = getRepresentantesDisponiveisParaPincel();
+    const counts = getContagemPorRepNaMarcaAtual();
+    container.innerHTML = '';
+
+    if (reps.length === 0) {
+      if (banner) banner.classList.add('hidden');
+      if (btnOff) btnOff.classList.add('hidden');
+      return;
+    }
+
+    let activeRep = null;
+    reps.forEach(rep => {
+      const isActive = state.brushBaseId === rep.id;
+      if (isActive) activeRep = rep;
+      const qtd = counts.get(rep.representante.trim().toLowerCase()) || 0;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `brush-pill${isActive ? ' brush-pill-active' : ''}`;
+      btn.innerHTML = `
+        <span class="w-2.5 h-2.5 rounded-full flex-shrink-0 border border-white/70" style="background-color: ${rep.cor};"></span>
+        <span>${escapeHtml(rep.representante)}</span>
+        <span class="font-mono text-[10px] opacity-80">(${qtd})</span>
+      `;
+      btn.addEventListener('click', () => {
+        if (state.brushBaseId === rep.id) {
+          desativarPincel();
+        } else {
+          ativarPincelRepresentante(rep.id);
+        }
+      });
+      container.appendChild(btn);
+    });
+
+    if (activeRep) {
+      if (banner) {
+        banner.textContent = t('sug_brush_active_banner', { nome: activeRep.representante });
+        banner.classList.remove('hidden');
+      }
+      if (btnOff) btnOff.classList.remove('hidden');
+    } else {
+      if (banner) banner.classList.add('hidden');
+      if (btnOff) btnOff.classList.add('hidden');
+    }
+  }
+
+  function ativarPincelRepresentante(brushId) {
+    state.brushBaseId = brushId;
+    MapManager.setBrushCursor(true);
+    renderBrushPills();
+  }
+
+  function desativarPincel() {
+    state.brushBaseId = null;
+    MapManager.setBrushCursor(false);
+    renderBrushPills();
+  }
+
+  function handleRegisteredCityClick(municipioId) {
+    if (state.abaAtiva === 'sugestoes' && state.brushBaseId) {
+      aplicarPincelNaCidade(municipioId);
+      return true;
+    }
+    return false;
+  }
+
+  async function aplicarPincelNaCidade(municipioId) {
+    if (!state.estadoSelecionado || !state.brushBaseId) return;
+
+    const reps = getRepresentantesDisponiveisParaPincel();
+    const rep = reps.find(r => r.id === state.brushBaseId);
+    if (!rep) {
+      desativarPincel();
+      return;
+    }
+
+    const mIdStr = String(municipioId);
+    const munObj = state.municipiosAtuais.find(m => String(m.id) === mIdStr);
+    if (!munObj) return;
+
+    const marca = getMarcaSugSelecionada();
+
+    let geoJson = null;
+    if (state.malhaMunicipios && Array.isArray(state.malhaMunicipios.features)) {
+      geoJson = state.malhaMunicipios.features.find(f =>
+        String(f.id) === mIdStr || (f.properties && String(f.properties.codarea) === mIdStr)
+      );
+    }
+    if (!geoJson) {
+      const existingLayer = MapManager.getCityLayer(mIdStr);
+      if (existingLayer && existingLayer.geoJson) {
+        geoJson = existingLayer.geoJson;
+      } else {
+        try {
+          geoJson = await IBGEService.getMalhaMunicipio(mIdStr);
+        } catch (e) {
+          showToast(t('toast_erro_malha'), 'error');
+          return;
+        }
+      }
+    }
+
+    const existente = state.itensCadastrados.find(
+      it => String(it.municipioId) === mIdStr && Number(it.marcaId) === Number(marca.id)
+    );
+
+    if (existente) {
+      if (existente.representante.trim().toLowerCase() === rep.representante.trim().toLowerCase() && existente.cor === rep.cor) {
+        return;
+      }
+      existente.representante = rep.representante;
+      existente.cor = rep.cor;
+      if (!existente.geoJson) existente.geoJson = geoJson;
+    } else {
+      const itensDaCidadeAtuais = state.itensCadastrados.filter(it => String(it.municipioId) === mIdStr);
+      if (itensDaCidadeAtuais.length >= 6) {
+        showToast(t('toast_limite_marcas'), 'warning');
+        return;
+      }
+      state.itensCadastrados.push({
+        seqId: state.nextSeqId++,
+        estadoId: state.estadoSelecionado.id,
+        estadoSigla: state.estadoSelecionado.sigla,
+        estadoNome: state.estadoSelecionado.nome,
+        municipioId: mIdStr,
+        municipioNome: munObj.nome,
+        marcaId: marca.id,
+        marcaNome: marca.nome,
+        representante: rep.representante,
+        cor: rep.cor,
+        geoJson
+      });
+    }
+
+    const itensDaCidade = state.itensCadastrados.filter(it => String(it.municipioId) === mIdStr);
+    MapManager.syncMunicipalityLayer(mIdStr, geoJson, itensDaCidade);
+
+    atualizarSelectMunicipios();
+    renderListaBases();
+    renderBrushPills();
+    renderTabela();
+    atualizarMetricas();
+    atualizarResumoLateral();
+    persistState();
+
+    showToast(t('sug_toast_pincel_ok', {
+      cidade: formatGeo(munObj.nome),
+      rep: rep.representante
+    }), 'success');
+  }
+
+  function gerarSugestaoDivisao() {
+    if (!state.estadoSelecionado) {
+      showToast(t('sug_toast_sel_estado'), 'warning');
+      return;
+    }
+    if (state.basesSugestao.length < 2) {
+      showToast(t('sug_toast_min_bases'), 'warning');
+      return;
+    }
+    if (!state.malhaMunicipios || !Array.isArray(state.malhaMunicipios.features) || state.malhaMunicipios.features.length === 0) {
+      showToast(t('sug_toast_aguarde_malha'), 'warning');
+      return;
+    }
+    if (!window.DivisionEngine) {
+      return;
+    }
+
+    const marca = getMarcaSugSelecionada();
+    const selModo = document.getElementById('selectModoDivisao');
+    const mode = selModo ? selModo.value : 'proximity';
+
+    const result = window.DivisionEngine.computeDivision(
+      state.malhaMunicipios,
+      state.municipiosAtuais,
+      state.basesSugestao,
+      mode
+    );
+
+    if (!result || !result.assignments || result.assignments.length === 0) {
+      showToast(t('sug_toast_aguarde_malha'), 'warning');
+      return;
+    }
+
+    // Índice rápido de features GeoJSON por codarea
+    const featureMap = new Map();
+    state.malhaMunicipios.features.forEach(f => {
+      const cod = String((f.properties && f.properties.codarea) || f.id || '');
+      if (cod) featureMap.set(cod, f);
+    });
+
+    // Coleta cidades que tinham atribuição anterior nesta UF + Marca
+    const cidadesAfetadas = new Set();
+    state.itensCadastrados.forEach(it => {
+      if (it.estadoSigla === state.estadoSelecionado.sigla && Number(it.marcaId) === Number(marca.id)) {
+        cidadesAfetadas.add(String(it.municipioId));
+      }
+    });
+
+    // Substitui atribuições anteriores da mesma UF + Marca (preservando outras marcas/estados)
+    state.itensCadastrados = state.itensCadastrados.filter(
+      it => !(it.estadoSigla === state.estadoSelecionado.sigla && Number(it.marcaId) === Number(marca.id))
+    );
+
+    result.assignments.forEach(asg => {
+      const mIdStr = String(asg.municipioId);
+      const geoJson = featureMap.get(mIdStr) || null;
+      cidadesAfetadas.add(mIdStr);
+
+      state.itensCadastrados.push({
+        seqId: state.nextSeqId++,
+        estadoId: state.estadoSelecionado.id,
+        estadoSigla: state.estadoSelecionado.sigla,
+        estadoNome: state.estadoSelecionado.nome,
+        municipioId: mIdStr,
+        municipioNome: asg.municipioNome,
+        marcaId: marca.id,
+        marcaNome: marca.nome,
+        representante: asg.representante,
+        cor: asg.cor,
+        geoJson
+      });
+    });
+
+    // Sincroniza todas as camadas afetadas no mapa em lote
+    cidadesAfetadas.forEach(mIdStr => {
+      const itensDaCidade = state.itensCadastrados.filter(it => String(it.municipioId) === mIdStr);
+      const geoJson = featureMap.get(mIdStr) || (itensDaCidade[0] ? itensDaCidade[0].geoJson : null);
+      MapManager.syncMunicipalityLayer(mIdStr, geoJson, itensDaCidade);
+    });
+
+    syncBaseMarkersOnMap();
+    if (state.estadoBounds) {
+      MapManager.fitToBounds(state.estadoBounds);
+    }
+
+    atualizarSelectMunicipios();
+    renderListaBases();
+    renderBrushPills();
+    renderTabela();
+    atualizarMetricas();
+    atualizarResumoLateral();
+    persistState();
+
+    showToast(t('sug_toast_gerado_ok', {
+      total: result.totalCities,
+      reps: state.basesSugestao.length
+    }), 'success');
   }
 
   function setCorAtual(corHex) {

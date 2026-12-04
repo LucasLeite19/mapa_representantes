@@ -15,7 +15,10 @@ const MapManager = (() => {
   // Camadas de destaque de Estado e divisões municipais
   let stateBoundaryLayer = null;
   let municipalDivisionsLayer = null;
+  let baseMarkersLayer = null;
   let showDivisions = true;
+  let brushActive = false;
+  let registeredCityClickHandler = null;
 
   // Mapa de camadas ativas de cidades cadastradas: municipioId -> { layer, geoJson, items }
   const cityLayersMap = new Map();
@@ -527,6 +530,10 @@ const MapManager = (() => {
     // Ao abrir/fechar Popup: Oculta o tooltip de fundo e preserva o preenchimento listrado
     layer.off('popupopen');
     layer.on('popupopen', () => {
+      if (brushActive) {
+        if (map) map.closePopup();
+        return;
+      }
       layer.unbindTooltip();
       applyLayerFillAndBorder(true);
     });
@@ -535,6 +542,16 @@ const MapManager = (() => {
     layer.on('popupclose', () => {
       applyLayerFillAndBorder(false);
       restoreCompactTooltip();
+    });
+
+    layer.off('click');
+    layer.on('click', (e) => {
+      if (registeredCityClickHandler && registeredCityClickHandler(mIdStr)) {
+        if (e && e.originalEvent) {
+          L.DomEvent.stopPropagation(e);
+        }
+        if (map) map.closePopup();
+      }
     });
 
     // 3. No CLIQUE: Abre Popup rico com todas as marcas e dados completos
@@ -627,6 +644,55 @@ const MapManager = (() => {
       mapElement.classList.remove('hide-map-tooltips');
     } else {
       mapElement.classList.add('hide-map-tooltips');
+    }
+  }
+
+  /**
+   * Ativa/desativa o modo pincel no mapa (cursor em mira e suprime popup ao clicar)
+   */
+  function setBrushCursor(active) {
+    brushActive = Boolean(active);
+    const mapElement = document.getElementById('map');
+    if (mapElement) {
+      mapElement.classList.toggle('map-brush-cursor', brushActive);
+    }
+    if (brushActive && map) {
+      map.closePopup();
+    }
+  }
+
+  function setRegisteredCityClickHandler(handler) {
+    registeredCityClickHandler = typeof handler === 'function' ? handler : null;
+  }
+
+  /**
+   * Exibe marcadores discretos de estrela nas cidades-base dos representantes
+   */
+  function setBaseMarkers(basesWithCoords) {
+    clearBaseMarkers();
+    if (!map || !Array.isArray(basesWithCoords) || basesWithCoords.length === 0) return;
+
+    const markers = [];
+    basesWithCoords.forEach(b => {
+      if (typeof b.lat !== 'number' || typeof b.lng !== 'number') return;
+      const icon = L.divIcon({
+        className: 'no-export',
+        html: `<div class="base-city-pin" style="background-color: ${b.cor};" title="${escapeHtml(b.representante)} (${escapeHtml(formatGeo(b.cidadeNome))})">★</div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+      markers.push(L.marker([b.lat, b.lng], { icon, interactive: false, zIndexOffset: 900 }));
+    });
+
+    if (markers.length > 0) {
+      baseMarkersLayer = L.layerGroup(markers).addTo(map);
+    }
+  }
+
+  function clearBaseMarkers() {
+    if (baseMarkersLayer && map) {
+      map.removeLayer(baseMarkersLayer);
+      baseMarkersLayer = null;
     }
   }
 
@@ -728,6 +794,10 @@ const MapManager = (() => {
     resetToBrasil,
     toggleFullScreen,
     toggleTooltips,
+    setBrushCursor,
+    setRegisteredCityClickHandler,
+    setBaseMarkers,
+    clearBaseMarkers,
     captureMapScreenshot,
     getCityLayer: (mId) => cityLayersMap.get(String(mId)),
     getMapInstance: () => map

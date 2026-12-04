@@ -154,13 +154,12 @@
           <span data-i18n="nav_excel">Importar Excel</span>
         </button>
 
-        <!-- Botão 3: Sugestão de Divisões (Em Breve) -->
+        <!-- Botão 3: Sugestão de Divisões -->
         <button id="navBtnSugestoes" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition-all nav-btn-inactive">
           <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
           </svg>
           <span data-i18n="nav_sugestoes">Sugestão de Divisões</span>
-          <span data-i18n="nav_em_breve" class="bg-purple-100 text-purple-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-purple-200">Em Breve</span>
         </button>
 
         <!-- Botão 4: Ajuda (Guia de Uso) -->
@@ -363,6 +362,116 @@
                   <li data-i18n-html="excel_col_3">• <strong>Marca:</strong> Marca 1 a 6 que atenderá a localidade.</li>
                   <li data-i18n-html="excel_col_4">• <strong>Representante & Cor Hex:</strong> Nome do profissional e cor de destaque no mapa.</li>
                 </ul>
+              </div>
+
+            </div>
+
+            <!-- Painel 3: Sugestão Automática de Divisões -->
+            <div id="contentSugestoes" class="space-y-3.5 flex-1 flex flex-col justify-between hidden">
+
+              <div class="space-y-3">
+                <p data-i18n="sug_intro" class="text-[11px] text-gray-600 leading-relaxed font-medium">
+                  Defina as cidades-base de cada representante para dividir o estado automaticamente por proximidade geográfica.
+                </p>
+
+                <!-- Estado e Marca lado a lado -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="selectEstadoSug" data-i18n="sug_label_estado" class="block text-xs font-bold text-black mb-1">
+                      1. Estado (UF)
+                    </label>
+                    <select id="selectEstadoSug" class="w-full text-xs bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-black font-semibold transition-shadow">
+                      <option value="" data-i18n="opt_carregando_estados">Carregando Estados...</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="selectMarcaSug" data-i18n="sug_label_marca" class="block text-xs font-bold text-black mb-1">
+                      2. Marca da Divisão
+                    </label>
+                    <select id="selectMarcaSug" class="w-full text-xs bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-black font-semibold transition-shadow">
+                      <!-- Preenchido via JS -->
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Formulário compacto para adicionar Cidade-Base -->
+                <div class="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <label data-i18n="sug_label_add_base" class="block text-xs font-bold text-black">
+                      3. Cidades-Base dos Representantes
+                    </label>
+                    <button id="btnLimparBases" type="button" data-i18n="sug_btn_limpar_bases" class="text-[11px] font-bold text-gray-500 hover:text-black transition-colors hidden">
+                      Limpar Bases
+                    </button>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <input id="inputRepBase" type="text" list="datalistRepresentantes" data-i18n-placeholder="sug_placeholder_rep" placeholder="Nome do representante (Ex: João)" class="flex-1 min-w-0 text-xs bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-black font-semibold" />
+                    <input id="inputCorBase" type="color" value="#2563eb" class="w-9 h-9 rounded-lg border border-gray-300 cursor-pointer p-0.5 bg-white flex-shrink-0" />
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <select id="selectCidadeBase" disabled class="flex-1 min-w-0 text-xs bg-gray-100 border border-gray-300 rounded-lg px-2.5 py-2 text-black font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
+                      <option value="" data-i18n="opt_selecione_estado_primeiro">Selecione um Estado primeiro</option>
+                    </select>
+                    <button id="btnAddBase" type="button" class="btn-purple-primary font-bold px-3 py-2 rounded-lg text-xs flex items-center gap-1 flex-shrink-0 shadow-xs">
+                      <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                      </svg>
+                      <span data-i18n="sug_btn_add_base">Adicionar Base</span>
+                    </button>
+                  </div>
+
+                  <!-- Lista de Cidades-Base adicionadas -->
+                  <div id="listaBasesSugestao" class="space-y-1.5 max-h-40 overflow-y-auto pt-1">
+                    <p data-i18n="sug_bases_empty" class="text-[11px] text-gray-500 italic text-center py-2">
+                      Adicione pelo menos 2 cidades-base para calcular a divisão do estado.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Critério de Divisão -->
+                <div>
+                  <label for="selectModoDivisao" data-i18n="sug_label_modo" class="block text-xs font-bold text-black mb-1">
+                    4. Critério de Divisão
+                  </label>
+                  <select id="selectModoDivisao" class="w-full text-xs bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-black font-semibold">
+                    <option value="proximity" data-i18n="sug_modo_proximidade">Proximidade Pura (Menor Distância)</option>
+                    <option value="balanced" data-i18n="sug_modo_equilibrado">Proximidade Equilibrada (Balancear Qtd.)</option>
+                  </select>
+                </div>
+
+                <!-- Botão Gerar Sugestão -->
+                <button id="btnGerarSugestao" type="button" class="w-full btn-purple-primary font-bold py-2.5 px-4 rounded-lg shadow-sm flex items-center justify-center gap-2 text-xs sm:text-sm">
+                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                  </svg>
+                  <span data-i18n="sug_btn_gerar">Gerar Sugestão no Mapa</span>
+                </button>
+              </div>
+
+              <!-- Painel de Ajuste Fino no Mapa (Pincel 1 Clique) -->
+              <div id="painelAjusteFino" class="mt-3 pt-3 border-t border-gray-200 space-y-2 bg-gray-50 -mx-5 -mb-5 p-4 rounded-b-xl">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-purple-600 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                    <span data-i18n="sug_brush_title" class="text-xs font-extrabold text-black">Ajuste Fino no Mapa (Pincel 1 Clique)</span>
+                  </div>
+                  <button id="btnDesativarPincel" type="button" data-i18n="sug_brush_off" class="text-[11px] font-bold text-purple-700 hover:underline hidden">
+                    Desativar Pincel
+                  </button>
+                </div>
+                <p data-i18n="sug_brush_desc" class="text-[11px] text-gray-600 font-medium leading-snug">
+                  Escolha um representante abaixo e clique em qualquer cidade no mapa para transferir na hora.
+                </p>
+                <div id="brushPillsContainer" class="flex flex-wrap gap-1.5 pt-0.5">
+                  <!-- Pílulas de representantes para o pincel -->
+                </div>
+                <div id="brushActiveBanner" class="brush-active-banner hidden">
+                  <!-- Status do pincel ativo -->
+                </div>
               </div>
 
             </div>
@@ -691,46 +800,6 @@
     </div>
   </div>
 
-  <!-- Modal: Sugestão de Divisões de Representantes -->
-  <div id="modalSugestoes" class="fixed inset-0 bg-black bg-opacity-70 backdrop-filter blur-xs z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 space-y-4">
-      <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
-          </div>
-          <div>
-            <h3 data-i18n="modal_sug_title" class="text-base font-bold text-gray-900">Sugestão de Divisões Territoriais</h3>
-            <span data-i18n="modal_sug_badge" class="text-[10px] font-bold text-purple-800 bg-purple-100 px-2 py-0.5 rounded-full border border-purple-200">Em Desenvolvimento</span>
-          </div>
-        </div>
-        <button id="btnFecharModalSugestoes" class="text-gray-400 hover:text-gray-600 text-2xl font-bold leading-none">&times;</button>
-      </div>
-
-      <div class="space-y-3 text-xs text-gray-700">
-        <p data-i18n="modal_sug_intro" class="text-gray-900 font-bold">
-          Estamos desenvolvendo um algoritmo de agrupamento geográfico inteligente:
-        </p>
-        <div class="bg-gray-50 p-3.5 rounded-xl border border-gray-200 space-y-2">
-          <div class="flex items-start gap-2">
-            <span class="text-purple-600 font-bold">•</span>
-            <span data-i18n-html="modal_sug_item1"><strong>Agrupamento por Proximidade:</strong> Divisão em carteiras de municípios vizinhos para otimizar tempo de deslocamento.</span>
-          </div>
-          <div class="flex items-start gap-2">
-            <span class="text-purple-600 font-bold">•</span>
-            <span data-i18n-html="modal_sug_item2"><strong>Balanceamento Populacional:</strong> Distribuição equilibrada de cidades por potencial populacional.</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="pt-2 flex justify-end">
-        <button onclick="document.getElementById('modalSugestoes').classList.add('hidden')" data-i18n="btn_fechar" class="btn-purple-primary font-bold px-4 py-2 rounded-lg text-xs transition-colors">
-          Fechar
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- Modal: Ajuda (Guia de Uso Completo do Site) -->
   <div id="modalAjuda" class="fixed inset-0 bg-black bg-opacity-70 backdrop-filter blur-xs z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 space-y-4 max-h-[90vh] overflow-y-auto">
@@ -984,6 +1053,7 @@
   <script src="js/settings.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/ibge.js"></script>
+  <script src="js/division.js"></script>
   <script src="js/map.js"></script>
   <script src="js/excel.js"></script>
   <script src="js/app.js"></script>
