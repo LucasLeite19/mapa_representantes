@@ -434,36 +434,41 @@ const MapManager = (() => {
 
     const layer = entry.layer;
 
-    // Pintura: sólida se 1 marca, listras se 2 a 6 marcas
-    if (cores.length === 1) {
-      layer.setStyle({
-        fillColor: cores[0],
-        fillOpacity: 0.78,
-        weight: 1.8,
-        color: '#111827'
-      });
-      layer.eachLayer(l => {
-        if (l._path) {
-          l._path.setAttribute('fill', cores[0]);
-          l._path.setAttribute('fill-opacity', '0.78');
-        }
-      });
-    } else {
-      const patternUrl = createStripePattern(mIdStr, cores);
-      layer.setStyle({
-        weight: 2.2,
-        color: '#000000',
-        fillOpacity: 0.92
-      });
-      if (patternUrl) {
+    function applyLayerFillAndBorder(isHover = false) {
+      const currentColors = entry.items.map(it => it.cor);
+      if (currentColors.length === 1) {
+        layer.setStyle({
+          fillColor: currentColors[0],
+          fillOpacity: 0.78,
+          weight: isHover ? 3.5 : 1.8,
+          color: isHover ? '#FFFFFF' : '#111827'
+        });
         layer.eachLayer(l => {
           if (l._path) {
-            l._path.setAttribute('fill', patternUrl);
-            l._path.setAttribute('fill-opacity', '0.92');
+            l._path.setAttribute('fill', currentColors[0]);
+            l._path.setAttribute('fill-opacity', '0.78');
           }
         });
+      } else {
+        const patternUrl = createStripePattern(mIdStr, currentColors);
+        layer.setStyle({
+          weight: isHover ? 3.5 : 2.2,
+          color: isHover ? '#FFFFFF' : '#000000',
+          fillOpacity: 0.92
+        });
+        if (patternUrl) {
+          layer.eachLayer(l => {
+            if (l._path) {
+              l._path.setAttribute('fill', patternUrl);
+              l._path.setAttribute('fill-opacity', '0.92');
+            }
+          });
+        }
       }
     }
+
+    // Pintura inicial: sólida se 1 marca, listras se 2 a 6 marcas
+    applyLayerFillAndBorder(false);
 
     function isLayerPopupOpen() {
       if (layer.isPopupOpen && layer.isPopupOpen()) return true;
@@ -493,7 +498,7 @@ const MapManager = (() => {
     // 2. No HOVER: Transiciona para o card DETALHADO (somente se o popup não estiver aberto)
     layer.off('mouseover');
     layer.on('mouseover', () => {
-      layer.setStyle({ weight: 3.5, color: '#FFFFFF' });
+      applyLayerFillAndBorder(true);
       if (isLayerPopupOpen()) {
         layer.unbindTooltip();
         return;
@@ -506,21 +511,23 @@ const MapManager = (() => {
       }).openTooltip();
     });
 
-    // Ao sair com o mouse: Retorna ao rótulo compacto (se popup fechado)
+    // Ao sair com o mouse: Retorna ao rótulo compacto e preserva listras multimarca
     layer.off('mouseout');
     layer.on('mouseout', () => {
-      layer.setStyle({ weight: 1.8, color: '#111827' });
+      applyLayerFillAndBorder(false);
       restoreCompactTooltip();
     });
 
-    // Ao abrir/fechar Popup: Oculta o tooltip de fundo para evitar duplicação visual
+    // Ao abrir/fechar Popup: Oculta o tooltip de fundo e preserva o preenchimento listrado
     layer.off('popupopen');
     layer.on('popupopen', () => {
       layer.unbindTooltip();
+      applyLayerFillAndBorder(true);
     });
 
     layer.off('popupclose');
     layer.on('popupclose', () => {
+      applyLayerFillAndBorder(false);
       restoreCompactTooltip();
     });
 

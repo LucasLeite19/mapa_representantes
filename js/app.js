@@ -160,6 +160,12 @@ const App = (() => {
     const infoModelo = document.getElementById('infoModeloEstado');
     if (infoModelo) infoModelo.textContent = t('info_nenhum_estado');
 
+    const inputRep = document.getElementById('inputRepresentante');
+    if (inputRep) inputRep.value = '';
+
+    const inputBusca = document.getElementById('inputBuscaTabela');
+    if (inputBusca) inputBusca.value = '';
+
     renderSelectMarcas(null);
     renderTabela();
     atualizarMetricas();
@@ -1292,10 +1298,10 @@ const App = (() => {
           if (entry && entry.layer) {
             const map = MapManager.getMapInstance();
             map.fitBounds(entry.layer.getBounds(), { maxZoom: 12, padding: [50, 50] });
+            const mIdStr = String(item.municipioId);
+            const itensDaCidade = state.itensCadastrados.filter(it => String(it.municipioId) === mIdStr);
             entry.layer.setStyle({ weight: 4, color: '#FFFFFF' });
-            setTimeout(() => {
-              if (entry.layer) entry.layer.setStyle({ weight: 1.8, color: '#111827' });
-            }, 1800);
+            MapManager.syncMunicipalityLayer(mIdStr, null, itensDaCidade);
           }
         }
       });
