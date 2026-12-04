@@ -27,6 +27,10 @@ const I18nManager = (() => {
   const dictionary = {
     pt: {
       page_title: 'Gestor de Representantes',
+      aria_theme_toggle: 'Alternar Tema',
+      title_theme_toggle: 'Alternar Modo Claro / Escuro',
+      aria_lang_toggle: 'Selecionar Idioma',
+      brand_default_prefix: 'Marca',
       header_title: 'Gestor de Representantes',
       header_subtitle: 'Distribuição territorial e malhas geográficas por município',
       nav_manual: 'Cadastro Manual',
@@ -213,6 +217,10 @@ const I18nManager = (() => {
 
     en: {
       page_title: 'Representative Manager',
+      aria_theme_toggle: 'Toggle Theme',
+      title_theme_toggle: 'Toggle Light / Dark Mode',
+      aria_lang_toggle: 'Select Language',
+      brand_default_prefix: 'Brand',
       header_title: 'Representative Manager',
       header_subtitle: 'Territorial distribution and geographic boundaries by municipality',
       nav_manual: 'Manual Entry',
@@ -398,8 +406,12 @@ const I18nManager = (() => {
     },
 
     es: {
-      page_title: 'Gestor de Representantes',
-      header_title: 'Gestor de Representantes',
+      page_title: 'Gestor Territorial de Representantes',
+      aria_theme_toggle: 'Cambiar Tema',
+      title_theme_toggle: 'Cambiar Modo Claro / Oscuro',
+      aria_lang_toggle: 'Seleccionar Idioma',
+      brand_default_prefix: 'Marca',
+      header_title: 'Gestor Territorial de Representantes',
       header_subtitle: 'Distribución territorial y mallas geográficas por municipio',
       nav_manual: 'Registro Manual',
       nav_excel: 'Importar Excel',
@@ -697,6 +709,12 @@ const I18nManager = (() => {
     document.querySelectorAll('[data-i18n-title]').forEach(el => {
       const key = el.getAttribute('data-i18n-title');
       if (key) el.title = t(key);
+    });
+
+    // Aria-labels
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+      const key = el.getAttribute('data-i18n-aria');
+      if (key) el.setAttribute('aria-label', t(key));
     });
 
     // Atualizar botão de idioma ativo na pílula do Header

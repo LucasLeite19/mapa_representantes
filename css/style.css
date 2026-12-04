@@ -326,6 +326,76 @@ html.dark .hover\:bg-purple-100:hover {
   transform: scale(0.98);
 }
 
+/* Botão Destrutivo (Ex: Confirmar Limpar Tudo) compatível com Tailwind v2 em Light/Dark */
+.btn-danger-solid {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+  border: 1px solid #be123c !important;
+}
+
+.btn-danger-solid:hover {
+  background-color: #be123c !important;
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35);
+}
+
+.btn-danger-icon {
+  color: #e11d48 !important;
+}
+html.dark .btn-danger-icon {
+  color: #fb7185 !important;
+}
+.btn-danger-icon:hover {
+  background-color: rgba(225, 29, 72, 0.12) !important;
+}
+
+.badge-danger-soft {
+  background-color: rgba(225, 29, 72, 0.12) !important;
+  color: #e11d48 !important;
+  border: 1px solid rgba(225, 29, 72, 0.28) !important;
+}
+html.dark .badge-danger-soft {
+  color: #fb7185 !important;
+}
+
+/* Indicadores Sólidos da Legenda do Mapa (independentes de utilitários ausentes no Tailwind v2) */
+.legend-dot-state {
+  background-color: var(--accent) !important;
+  border: 1.5px solid #1d4ed8 !important;
+}
+.legend-dot-city {
+  background-color: #06b6d4 !important;
+  border: 1.5px solid #0e7490 !important;
+}
+.legend-dot-edit {
+  background-color: #f59e0b !important;
+  border: 1.5px solid #b45309 !important;
+}
+
+/* Toasts Sólidos e de Alto Contraste (sem transparência indesejada) */
+.toast-card-base {
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45) !important;
+}
+.toast-card-success {
+  background-color: #065f46 !important;
+  color: #ecfdf5 !important;
+  border-color: #10b981 !important;
+}
+.toast-card-error {
+  background-color: #9f1239 !important;
+  color: #fff1f2 !important;
+  border-color: #f43f5e !important;
+}
+.toast-card-warning {
+  background-color: #92400e !important;
+  color: #fffbeb !important;
+  border-color: #f59e0b !important;
+}
+.toast-card-info {
+  background-color: #111827 !important;
+  color: #f8fafc !important;
+  border-color: #3080ff !important;
+}
+
 /* Botões de Navegação do Sub-Header */
 .nav-btn-active {
   background-color: var(--primary-bg) !important;
@@ -435,20 +505,20 @@ html.dark .hover\:bg-purple-100:hover {
   border: none !important;
 }
 
-/* Rótulo Compacto Verticalizado no Mapa */
+/* Rótulo Compacto no Mapa (sem cortar palavras ao meio) */
 .rep-compact-tooltip {
   background: rgba(10, 10, 10, 0.9) !important;
   border: 1px solid rgba(255, 255, 255, 0.35) !important;
-  border-radius: 4px !important;
+  border-radius: 5px !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5) !important;
-  padding: 1px 4px !important;
+  padding: 2px 6px !important;
   color: #ffffff !important;
   pointer-events: none !important;
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   white-space: normal !important;
-  max-width: 74px !important;
-  min-width: 32px !important;
+  max-width: 120px !important;
+  min-width: 42px !important;
   text-align: center !important;
 }
 
@@ -461,17 +531,18 @@ html.dark .hover\:bg-purple-100:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0px;
-  line-height: 1.05;
+  gap: 1px;
+  line-height: 1.1;
   text-align: center;
-  word-break: break-word;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
 }
 
 .rep-compact-city {
-  font-size: 8px;
+  font-size: 8.5px;
   font-weight: 800;
   color: #ffffff;
-  line-height: 1.05;
+  line-height: 1.1;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
@@ -479,7 +550,7 @@ html.dark .hover\:bg-purple-100:hover {
   font-size: 7.5px;
   font-weight: 700;
   color: #60a5fa;
-  line-height: 1.0;
+  line-height: 1.05;
   margin-top: 1px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
@@ -499,7 +570,7 @@ html.dark .hover\:bg-purple-100:hover {
   pointer-events: none !important;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  max-width: 270px;
+  max-width: 280px;
 }
 
 .rep-custom-tooltip::before {
@@ -517,9 +588,10 @@ html.dark .hover\:bg-purple-100:hover {
   color: #fafafa;
   font-size: 11px;
   font-weight: 800;
-  text-align: center;
+  text-align: left;
   border-bottom: 1px solid #262626;
-  padding-bottom: 3px;
+  padding-bottom: 4px;
+  padding-right: 16px;
   margin-bottom: 2px;
 }
 

@@ -465,18 +465,39 @@ const MapManager = (() => {
       }
     }
 
-    // 1. Rótulo COMPACTO inicial (Município e Representante apenas)
-    layer.unbindTooltip();
-    layer.bindTooltip(buildCompactTooltipHtml(cidadeNome, itensDaCidade), {
-      permanent: true,
-      direction: 'center',
-      className: 'rep-compact-tooltip'
-    });
+    function isLayerPopupOpen() {
+      if (layer.isPopupOpen && layer.isPopupOpen()) return true;
+      let open = false;
+      if (layer.eachLayer) {
+        layer.eachLayer(sub => {
+          if (sub.isPopupOpen && sub.isPopupOpen()) open = true;
+        });
+      }
+      return open;
+    }
 
-    // 2. No HOVER: Transiciona para o card DETALHADO
+    function restoreCompactTooltip() {
+      layer.unbindTooltip();
+      if (!isLayerPopupOpen()) {
+        layer.bindTooltip(buildCompactTooltipHtml(cidadeNome, entry.items), {
+          permanent: true,
+          direction: 'center',
+          className: 'rep-compact-tooltip'
+        });
+      }
+    }
+
+    // 1. Rótulo COMPACTO inicial (Município e Representante apenas)
+    restoreCompactTooltip();
+
+    // 2. No HOVER: Transiciona para o card DETALHADO (somente se o popup não estiver aberto)
     layer.off('mouseover');
     layer.on('mouseover', () => {
       layer.setStyle({ weight: 3.5, color: '#FFFFFF' });
+      if (isLayerPopupOpen()) {
+        layer.unbindTooltip();
+        return;
+      }
       layer.unbindTooltip();
       layer.bindTooltip(buildDetailedCardHtml(cidadeNome, entry.items), {
         permanent: true,
@@ -485,34 +506,39 @@ const MapManager = (() => {
       }).openTooltip();
     });
 
-    // Ao sair com o mouse: Retorna ao rótulo compacto
+    // Ao sair com o mouse: Retorna ao rótulo compacto (se popup fechado)
     layer.off('mouseout');
     layer.on('mouseout', () => {
       layer.setStyle({ weight: 1.8, color: '#111827' });
+      restoreCompactTooltip();
+    });
+
+    // Ao abrir/fechar Popup: Oculta o tooltip de fundo para evitar duplicação visual
+    layer.off('popupopen');
+    layer.on('popupopen', () => {
       layer.unbindTooltip();
-      layer.bindTooltip(buildCompactTooltipHtml(cidadeNome, entry.items), {
-        permanent: true,
-        direction: 'center',
-        className: 'rep-compact-tooltip'
-      }).openTooltip();
+    });
+
+    layer.off('popupclose');
+    layer.on('popupclose', () => {
+      restoreCompactTooltip();
     });
 
     // 3. No CLIQUE: Abre Popup rico com todas as marcas e dados completos
     const popupHtml = buildDetailedCardHtml(cidadeNome, itensDaCidade);
-    let popupAberto = false;
-    if (layer.isPopupOpen && layer.isPopupOpen()) {
-      layer.setPopupContent(popupHtml);
-      popupAberto = true;
-    }
-    if (layer.eachLayer) {
-      layer.eachLayer(sub => {
-        if (sub.isPopupOpen && sub.isPopupOpen()) {
-          sub.setPopupContent(popupHtml);
-          popupAberto = true;
-        }
-      });
-    }
-    if (!popupAberto) {
+    let popupAberto = isLayerPopupOpen();
+    if (popupAberto) {
+      if (layer.isPopupOpen && layer.isPopupOpen()) {
+        layer.setPopupContent(popupHtml);
+      }
+      if (layer.eachLayer) {
+        layer.eachLayer(sub => {
+          if (sub.isPopupOpen && sub.isPopupOpen()) {
+            sub.setPopupContent(popupHtml);
+          }
+        });
+      }
+    } else {
       layer.unbindPopup();
       layer.bindPopup(popupHtml, {
         className: 'rep-detailed-popup',

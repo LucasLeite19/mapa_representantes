@@ -43,12 +43,15 @@ const App = (() => {
     if (window.I18nManager) {
       window.I18nManager.init();
     }
+    syncDefaultBrandNamesWithLang();
     MapManager.init();
     bindEvents();
     renderSelectMarcas();
     setCorAtual(getRandomColor());
     await carregarEstados();
     await restaurarTrabalhoSalvo();
+    syncDefaultBrandNamesWithLang();
+    renderSelectMarcas();
     renderTabela();
     atualizarMetricas();
     atualizarResumoLateral();
@@ -134,12 +137,12 @@ const App = (() => {
     state.malhaEstado = null;
     state.malhaMunicipios = null;
     state.marcas = [
-      { id: 1, nome: 'Marca 1' },
-      { id: 2, nome: 'Marca 2' },
-      { id: 3, nome: 'Marca 3' },
-      { id: 4, nome: 'Marca 4' },
-      { id: 5, nome: 'Marca 5' },
-      { id: 6, nome: 'Marca 6' }
+      { id: 1, nome: `${t('brand_default_prefix')} 1` },
+      { id: 2, nome: `${t('brand_default_prefix')} 2` },
+      { id: 3, nome: `${t('brand_default_prefix')} 3` },
+      { id: 4, nome: `${t('brand_default_prefix')} 4` },
+      { id: 5, nome: `${t('brand_default_prefix')} 5` },
+      { id: 6, nome: `${t('brand_default_prefix')} 6` }
     ];
 
     const selectEstado = document.getElementById('selectEstado');
@@ -172,8 +175,26 @@ const App = (() => {
     showToast(t('toast_dados_limpos'), 'info');
   }
 
+  function syncDefaultBrandNamesWithLang() {
+    const prefix = t('brand_default_prefix');
+    state.marcas.forEach(m => {
+      if (/^(Marca|Brand)\s+[1-6]$/i.test(m.nome.trim())) {
+        const novoNome = `${prefix} ${m.id}`;
+        m.nome = novoNome;
+        state.itensCadastrados.forEach(it => {
+          if (Number(it.marcaId) === m.id && /^(Marca|Brand)\s+[1-6]$/i.test((it.marcaNome || '').trim())) {
+            it.marcaNome = novoNome;
+          }
+        });
+      }
+      const badgeModal = document.querySelector(`#modalMarcas .brand-${m.id}`);
+      if (badgeModal) badgeModal.textContent = `${prefix} ${m.id}`;
+    });
+  }
+
   function onLanguageChanged() {
     setAbaAtiva(state.abaAtiva || 'manual');
+    syncDefaultBrandNamesWithLang();
     if (window.StorageManager && typeof window.StorageManager.refreshStatusText === 'function') {
       window.StorageManager.refreshStatusText();
     }
@@ -452,14 +473,29 @@ const App = (() => {
       });
     }
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+    const closeAllOpenModals = () => {
+      document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados').forEach(m => m.classList.add('hidden'));
+      const langMenu = document.getElementById('langDropdownMenu');
+      if (langMenu) langMenu.classList.add('hidden');
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.key === 'Esc') {
         const wrapper = document.getElementById('mapWrapper');
         if (wrapper && wrapper.classList.contains('map-fullscreen')) {
           MapManager.toggleFullScreen();
         }
-        document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor').forEach(m => m.classList.add('hidden'));
+        closeAllOpenModals();
       }
+    });
+
+    // Fechar modais ao clicar fora (no fundo escuro do overlay)
+    document.querySelectorAll('#modalSugestoes, #modalAjuda, #modalMarcas, #modalAlterarCor, #modalLimparDados').forEach(overlay => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          overlay.classList.add('hidden');
+        }
+      });
     });
 
     // Busca Rápida na Tabela
@@ -1193,18 +1229,18 @@ const App = (() => {
       const editTitle = t('title_editar_rep', { nome: escapeHtml(item.representante) });
 
       tr.innerHTML = `
-        <td class="py-3 px-4 text-center font-bold text-black">
-          <span class="inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 text-black border border-gray-300">
+        <td class="py-3 px-4 text-center font-bold text-black whitespace-nowrap">
+          <span class="inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 text-black border border-gray-300 whitespace-nowrap">
             Nº ${item.seqId}
           </span>
         </td>
-        <td class="py-3 px-4 text-center">
+        <td class="py-3 px-4 text-center whitespace-nowrap">
           <button type="button" class="btn-abrir-modal-cor inline-flex items-center justify-center space-x-2 py-1 px-2.5 rounded-lg hover:bg-purple-50 border border-gray-300 hover:border-purple-600 transition-all group" data-rep="${escapeHtml(item.representante)}" data-cor="${item.cor}" title="${editTitle}">
             <div class="w-5 h-5 rounded-md shadow-xs border border-black/20 flex-shrink-0 transition-transform group-hover:scale-110" style="background-color: ${item.cor};"></div>
             <span class="text-xs font-mono uppercase text-black font-bold">${item.cor}</span>
           </button>
         </td>
-        <td class="py-3 px-4 text-center">
+        <td class="py-3 px-4 text-center whitespace-nowrap">
           <span class="px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-900 border border-purple-200">
             ${item.estadoSigla}
           </span>
@@ -1212,30 +1248,26 @@ const App = (() => {
         <td class="py-3 px-4 font-bold text-black">
           ${escapeHtml(item.municipioNome)}
         </td>
-        <td class="py-3 px-4 text-center">
+        <td class="py-3 px-4 text-center whitespace-nowrap">
           <span class="rep-brand-badge brand-${item.marcaId}">
             ${escapeHtml(item.marcaNome)}
           </span>
         </td>
         <td class="py-3 px-4 font-semibold text-black">
-          <div class="flex items-center justify-between gap-1 max-w-[210px]">
-            <div class="flex items-center gap-2 overflow-hidden">
-              <button type="button" class="btn-abrir-modal-cor inline-flex items-center p-0.5 rounded-full hover:ring-2 hover:ring-purple-600 transition-all flex-shrink-0" data-rep="${escapeHtml(item.representante)}" data-cor="${item.cor}" title="${editTitle}">
-                <span class="w-3.5 h-3.5 rounded-full border border-gray-400 flex-shrink-0" style="background-color: ${item.cor};"></span>
-              </button>
-              <span class="truncate">${escapeHtml(item.representante)}</span>
-            </div>
-            <button type="button" class="btn-abrir-modal-cor text-gray-400 hover:text-purple-700 hover:bg-purple-100 p-1 rounded transition-colors flex-shrink-0" data-rep="${escapeHtml(item.representante)}" data-cor="${item.cor}" title="${editTitle}">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-            </button>
+          <div class="flex items-center gap-2 max-w-[230px] overflow-hidden">
+            <span class="w-3 h-3 rounded-full border border-gray-400 flex-shrink-0" style="background-color: ${item.cor};"></span>
+            <span class="truncate">${escapeHtml(item.representante)}</span>
           </div>
         </td>
-        <td class="py-3 px-4 text-center">
-          <div class="flex items-center justify-center space-x-2">
+        <td class="py-3 px-4 text-center whitespace-nowrap">
+          <div class="flex items-center justify-center space-x-1.5">
+            <button type="button" class="btn-abrir-modal-cor text-gray-500 hover:text-purple-700 p-1.5 hover:bg-purple-100 rounded-md transition-colors" data-rep="${escapeHtml(item.representante)}" data-cor="${item.cor}" title="${editTitle}">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+            </button>
             <button data-id="${item.id}" class="btn-focar text-purple-700 hover:text-purple-900 p-1.5 hover:bg-purple-100 rounded-md transition-colors" title="${t('title_focar_mapa')}">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
             </button>
-            <button data-id="${item.id}" class="btn-remover text-rose-500 hover:text-rose-400 p-1.5 hover:bg-rose-500/10 rounded-md transition-colors" title="${t('title_remover_registro')}">
+            <button data-id="${item.id}" class="btn-remover btn-danger-icon p-1.5 rounded-md transition-colors" title="${t('title_remover_registro')}">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
             </button>
           </div>
@@ -1466,20 +1498,28 @@ const App = (() => {
   }
 
   /**
-   * Obtém ou carrega a malha municipal do estado ativo (ou do primeiro item cadastrado)
+   * Obtém o Estado alvo e carrega sua malha municipal (mesmo que o combobox esteja em "Nenhum selecionado")
    */
-  async function obterMalhaParaExportacao() {
+  async function obterContextoParaExportacao() {
+    let estadoAlvo = state.estadoSelecionado;
+    if (!estadoAlvo && state.itensCadastrados.length > 0) {
+      const siglaItem = state.itensCadastrados[0].estadoSigla;
+      if (siglaItem) {
+        estadoAlvo = state.estados.find(e => e.sigla.toUpperCase() === siglaItem.toUpperCase()) || {
+          sigla: siglaItem.toUpperCase(),
+          nome: state.itensCadastrados[0].estadoNome || siglaItem.toUpperCase()
+        };
+      }
+    }
+
     let malha = state.malhaMunicipios;
-    if (!malha) {
-      const sigla = state.estadoSelecionado
-        ? state.estadoSelecionado.sigla
-        : (state.itensCadastrados[0] ? state.itensCadastrados[0].estadoSigla : null);
-      if (sigla) {
-        malha = await IBGEService.getMalhaMunicipiosEstado(sigla);
+    if (!malha && estadoAlvo && estadoAlvo.sigla) {
+      malha = await IBGEService.getMalhaMunicipiosEstado(estadoAlvo.sigla);
+      if (state.estadoSelecionado && state.estadoSelecionado.sigla === estadoAlvo.sigla) {
         state.malhaMunicipios = malha;
       }
     }
-    return malha;
+    return { malha, estadoAlvo };
   }
 
   /**
@@ -1500,15 +1540,16 @@ const App = (() => {
       if (btn) btn.classList.add('opacity-75', 'cursor-wait');
       if (btnText) btnText.textContent = t('export_img_loading');
 
-      const malha = await obterMalhaParaExportacao();
+      const { malha, estadoAlvo } = await obterContextoParaExportacao();
       const vectorMapResult = await ExcelManager.renderExecutiveVectorMap(
         malha,
         state.itensCadastrados,
-        state.estadoSelecionado,
-        state.municipiosAtuais
+        estadoAlvo,
+        state.municipiosAtuais,
+        { forPdf: false }
       );
 
-      const ufSigla = state.estadoSelecionado ? state.estadoSelecionado.sigla : '';
+      const ufSigla = estadoAlvo ? estadoAlvo.sigla : '';
       ExcelManager.downloadSingleImage(vectorMapResult.blob, ufSigla);
       showToast(t('toast_img_ok'), 'success');
     } catch (err) {
@@ -1539,22 +1580,23 @@ const App = (() => {
       if (btn) btn.classList.add('opacity-75', 'cursor-wait');
       if (btnText) btnText.textContent = t('export_pdf_loading');
 
-      const malha = await obterMalhaParaExportacao();
+      const { malha, estadoAlvo } = await obterContextoParaExportacao();
       const vectorMapResult = await ExcelManager.renderExecutiveVectorMap(
         malha,
         state.itensCadastrados,
-        state.estadoSelecionado,
-        state.municipiosAtuais
+        estadoAlvo,
+        state.municipiosAtuais,
+        { forPdf: true }
       );
 
       const pdfBlob = await ExcelManager.generatePdfReport(
         vectorMapResult,
-        state.estadoSelecionado,
+        estadoAlvo,
         state.itensCadastrados,
         state.municipiosAtuais
       );
 
-      const ufSigla = state.estadoSelecionado ? state.estadoSelecionado.sigla : '';
+      const ufSigla = estadoAlvo ? estadoAlvo.sigla : '';
       ExcelManager.downloadSinglePdf(pdfBlob, ufSigla);
       showToast(t('toast_pdf_ok'), 'success');
     } catch (err) {
@@ -1585,8 +1627,9 @@ const App = (() => {
       if (btn) btn.classList.add('opacity-75', 'cursor-wait');
       if (btnText) btnText.textContent = t('export_excel_loading');
 
+      const { estadoAlvo } = await obterContextoParaExportacao();
       const excelBuffer = await ExcelManager.generateStyledExcelBuffer(state.itensCadastrados);
-      const ufSigla = state.estadoSelecionado ? state.estadoSelecionado.sigla : '';
+      const ufSigla = estadoAlvo ? estadoAlvo.sigla : '';
       ExcelManager.downloadSingleExcel(excelBuffer, ufSigla);
       showToast(t('toast_excel_ok'), 'success');
     } catch (err) {
@@ -1618,13 +1661,22 @@ const App = (() => {
       btn.classList.add('opacity-75', 'cursor-wait');
       btnText.textContent = t('export_step_1');
 
-      const malha = await obterMalhaParaExportacao();
+      const { malha, estadoAlvo } = await obterContextoParaExportacao();
 
-      const vectorMapResult = await ExcelManager.renderExecutiveVectorMap(
+      const vectorMapForImage = await ExcelManager.renderExecutiveVectorMap(
         malha,
         state.itensCadastrados,
-        state.estadoSelecionado,
-        state.municipiosAtuais
+        estadoAlvo,
+        state.municipiosAtuais,
+        { forPdf: false }
+      );
+
+      const vectorMapForPdf = await ExcelManager.renderExecutiveVectorMap(
+        malha,
+        state.itensCadastrados,
+        estadoAlvo,
+        state.municipiosAtuais,
+        { forPdf: true }
       );
 
       btnText.textContent = t('export_step_2');
@@ -1632,14 +1684,14 @@ const App = (() => {
 
       btnText.textContent = t('export_step_3');
       const pdfBlob = await ExcelManager.generatePdfReport(
-        vectorMapResult,
-        state.estadoSelecionado,
+        vectorMapForPdf,
+        estadoAlvo,
         state.itensCadastrados,
         state.municipiosAtuais
       );
 
       btnText.textContent = t('export_step_4');
-      await ExcelManager.downloadZipPackage(vectorMapResult.blob, excelBuffer, pdfBlob);
+      await ExcelManager.downloadZipPackage(vectorMapForImage.blob, excelBuffer, pdfBlob);
 
       showToast(t('toast_pacote_ok'), 'success');
 
@@ -1681,12 +1733,13 @@ const App = (() => {
     if (!container) return;
 
     const toast = document.createElement('div');
-    toast.className = `pointer-events-auto flex items-center p-3.5 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all transform duration-300 translate-y-2 opacity-0 max-w-sm ${
-      tipo === 'success' ? 'bg-emerald-900 text-emerald-100 border-emerald-700' :
-      tipo === 'error' ? 'bg-rose-900 text-rose-100 border-rose-700' :
-      tipo === 'warning' ? 'bg-amber-900 text-amber-100 border-amber-700' :
-      'bg-gray-900 text-white border-blue-500'
-    }`;
+    const variantClass =
+      tipo === 'success' ? 'toast-card-success' :
+      tipo === 'error' ? 'toast-card-error' :
+      tipo === 'warning' ? 'toast-card-warning' :
+      'toast-card-info';
+
+    toast.className = `pointer-events-auto flex items-center p-3.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all transform duration-300 translate-y-2 opacity-0 max-w-sm toast-card-base ${variantClass}`;
 
     const icon = tipo === 'success' ? '✓' : tipo === 'error' ? '✕' : tipo === 'warning' ? '⚠' : 'ℹ';
     toast.innerHTML = `<span class="mr-2 text-base font-bold">${icon}</span><span>${mensagem}</span>`;

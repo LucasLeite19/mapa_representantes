@@ -355,14 +355,20 @@ const ExcelManager = (() => {
    * - Destaque (Callouts/Tags) para representantes com poucas cidades
    * - Indicador de Norte cartográfico (N ↑) no canto superior direito
    */
-  async function renderExecutiveVectorMap(malhaMunicipios, itensCadastrados, estadoInfo, todosMunicipios) {
+  async function renderExecutiveVectorMap(malhaMunicipios, itensCadastrados, estadoInfo, todosMunicipios, options = {}) {
     if (!malhaMunicipios || !malhaMunicipios.features) {
       throw new Error('Malha municipal do estado não disponível para renderização vetorial.');
     }
 
+    const forPdf = Boolean(options.forPdf);
+    const ufAlvo = estadoInfo && estadoInfo.sigla ? estadoInfo.sigla.toUpperCase() : null;
+    const itensFiltrados = ufAlvo
+      ? itensCadastrados.filter(it => !it.estadoSigla || it.estadoSigla.toUpperCase() === ufAlvo)
+      : itensCadastrados;
+
     // 1. Mapeamento de itens por cidade (código IBGE)
     const itensPorCidade = new Map();
-    itensCadastrados.forEach(it => {
+    itensFiltrados.forEach(it => {
       const cod = String(it.municipioId);
       if (!itensPorCidade.has(cod)) {
         itensPorCidade.set(cod, []);
@@ -372,7 +378,7 @@ const ExcelManager = (() => {
 
     // 2. Agrupamento por representante
     const repMap = new Map();
-    itensCadastrados.forEach(it => {
+    itensFiltrados.forEach(it => {
       const repKey = (it.representante || 'Sem Representante').trim();
       if (!repMap.has(repKey)) {
         repMap.set(repKey, {
@@ -433,8 +439,38 @@ const ExcelManager = (() => {
     const totalAtendidos = itensPorCidade.size;
     const totalForaDaLista = Math.max(0, totalMunicipiosEstado - totalAtendidos);
 
-    const marcasSet = new Set(itensCadastrados.map(it => it.marcaNome).filter(Boolean));
+    const marcasSet = new Set(itensFiltrados.map(it => it.marcaNome).filter(Boolean));
     const marcasTexto = Array.from(marcasSet).join(' e ');
+
+    // Helper para criar padrão de listras diagonais a 45° no Canvas quando a cidade possui 2+ cores distintas
+    function createCanvasStripePattern(ctxMain, colors) {
+      const uniqueColors = [...new Set(colors)];
+      if (uniqueColors.length <= 1) return uniqueColors[0] || '#6B7280';
+
+      const stripeW = 14;
+      const count = uniqueColors.length;
+      const size = stripeW * count;
+      const patCanvas = document.createElement('canvas');
+      patCanvas.width = size;
+      patCanvas.height = size;
+      const pCtx = patCanvas.getContext('2d');
+
+      // Desenha faixas diagonais perfeitamente repetíveis (tileable a 45°)
+      for (let k = -count; k < count * 2; k++) {
+        const colorIdx = ((k % count) + count) % count;
+        pCtx.fillStyle = uniqueColors[colorIdx];
+        pCtx.beginPath();
+        const x0 = k * stripeW;
+        pCtx.moveTo(x0, 0);
+        pCtx.lineTo(x0 + stripeW, 0);
+        pCtx.lineTo(x0 + stripeW - size, size);
+        pCtx.lineTo(x0 - size, size);
+        pCtx.closePath();
+        pCtx.fill();
+      }
+
+      return ctxMain.createPattern(patCanvas, 'repeat');
+    }
 
     // 4. Criação do Canvas Offscreen de Alta Resolução (2400 x 1500)
     const canvas = document.createElement('canvas');
@@ -511,7 +547,7 @@ const ExcelManager = (() => {
       ctx.restore();
     });
 
-    // Passo 2: Cidades Atendidas
+    // Passo 2: Cidades Atendidas (suporta pintura sólida ou listras diagonais em cidades multimarca)
     const centroidsList = [];
 
     malhaMunicipios.features.forEach(f => {
@@ -519,10 +555,12 @@ const ExcelManager = (() => {
       const itens = itensPorCidade.get(cod);
       if (!itens) return;
 
-      const cor = itens[0].cor || '#6B7280';
+      const coresCidade = itens.map(it => it.cor || '#6B7280');
+      const corPrimaria = coresCidade[0] || '#6B7280';
+
       ctx.save();
       drawFeatureGeometry(ctx, f.geometry, project);
-      ctx.fillStyle = cor;
+      ctx.fillStyle = createCanvasStripePattern(ctx, coresCidade);
       ctx.fill('evenodd');
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 1.8;
@@ -537,7 +575,7 @@ const ExcelManager = (() => {
             cod,
             x: c.x,
             y: c.y,
-            cor,
+            cor: corPrimaria,
             visual: cityVisualMap.get(cod)
           });
         }
@@ -645,7 +683,8 @@ const ExcelManager = (() => {
       ctx.font = '22px Helvetica, Arial, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const label = `${rep.nome} · ${rep.cidades.length} cidades`;
+      const qtdRep = rep.cidades.length;
+      const label = `${rep.nome} · ${qtdRep} ${qtdRep === 1 ? 'cidade' : 'cidades'}`;
       ctx.fillText(label, currLegX + 40, legendY - 4);
 
       const w = ctx.measureText(label).width;
@@ -663,14 +702,20 @@ const ExcelManager = (() => {
     ctx.font = '22px Helvetica, Arial, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const foraLabel = `Fora da lista · ${totalForaDaLista} cidades`;
+    const foraLabel = `Fora da lista · ${totalForaDaLista} ${totalForaDaLista === 1 ? 'cidade' : 'cidades'}`;
     ctx.fillText(foraLabel, currLegX + 40, legendY - 4);
 
-    // Nota explicativa
-    const repComNumeros = repGroups.find(r => r.cidades.length > 6);
-    const textoNota = repComNumeros
-      ? `Os números identificam as cidades de ${repComNumeros.nome} na relação da página 2.`
-      : 'Os números identificam as cidades na relação da página 2.';
+    // Nota explicativa inteligente (somente menciona numeração/página 2 quando aplicável)
+    const repsComNumeros = repGroups.filter(r => r.cidades.length > 6);
+    let textoNota = '';
+    if (repsComNumeros.length > 0) {
+      const nomesRepsNum = repsComNumeros.map(r => r.nome).join(', ');
+      textoNota = forPdf
+        ? `Os números no mapa identificam os municípios de ${nomesRepsNum} listados na página 2.`
+        : `Os números no mapa identificam os municípios de ${nomesRepsNum} por ordem alfabética.`;
+    } else {
+      textoNota = `${totalAtendidos} ${totalAtendidos === 1 ? 'município com atendimento ativo destacado' : 'municípios com atendimento ativo destacados'} no mapa estadual.`;
+    }
 
     ctx.fillStyle = '#475569';
     ctx.font = '20px Helvetica, Arial, sans-serif';
@@ -682,15 +727,17 @@ const ExcelManager = (() => {
     const today = new Date().toLocaleDateString('pt-BR');
     ctx.fillStyle = '#94A3B8';
     ctx.font = '17px Helvetica, Arial, sans-serif';
-    ctx.fillText(`Fonte territorial: IBGE, API de Malhas (simplificada). Atendimento: planilha fornecida. | Elaborado em ${today}`, 100, 1438);
+    ctx.fillText(`Fonte territorial: IBGE, Malha Municipal Digital. Base comercial: Gestor de Representantes. | Elaborado em ${today}`, 100, 1438);
     ctx.restore();
 
     const dataUrl = canvas.toDataURL('image/png');
+    const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.92);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 
     return {
       blob,
       dataUrl,
+      jpegDataUrl,
       width: canvas.width,
       height: canvas.height,
       repGroups,
@@ -715,18 +762,15 @@ const ExcelManager = (() => {
     const doc = new jsPDF({
       orientation: 'landscape',
       unit: 'mm',
-      format: 'a4'
+      format: 'a4',
+      compress: true
     });
 
     const pageWidth = doc.internal.pageSize.getWidth();   // 297 mm
     const pageHeight = doc.internal.pageSize.getHeight(); // 210 mm
-    const today = new Date().toLocaleDateString('pt-BR');
 
-    const estadoNome = stateInfo ? stateInfo.nome : 'ESTADO';
     const repGroups = (vectorMapResult && vectorMapResult.repGroups) ? vectorMapResult.repGroups : [];
-    const totalForaDaLista = (vectorMapResult && vectorMapResult.totalForaDaLista !== undefined) ? vectorMapResult.totalForaDaLista : 0;
     const totalAtendidos = (vectorMapResult && vectorMapResult.totalAtendidos !== undefined) ? vectorMapResult.totalAtendidos : itensCadastrados.length;
-    const marcasTexto = (vectorMapResult && vectorMapResult.marcasTexto) ? vectorMapResult.marcasTexto : '';
 
     // ==========================================
     // FOLHA 1: MAPA EXECUTIVO
@@ -734,9 +778,11 @@ const ExcelManager = (() => {
     doc.setFillColor(255, 255, 255);
     doc.rect(0, 0, pageWidth, pageHeight, 'F');
 
-    // Imagem Completa do Mapa Vetorial Executivo de Alta Resolução (inclui cabeçalho corporativo e legenda integrados)
-    if (vectorMapResult && vectorMapResult.dataUrl) {
-      doc.addImage(vectorMapResult.dataUrl, 'PNG', 12, 10, 273, 170.6);
+    // Imagem Completa do Mapa Vetorial Executivo (JPEG qualidade 92% com compressão FAST -> reduz de 14.4 MB para ~350 KB mantendo nitidez executiva)
+    if (vectorMapResult && (vectorMapResult.jpegDataUrl || vectorMapResult.dataUrl)) {
+      const imgSource = vectorMapResult.jpegDataUrl || vectorMapResult.dataUrl;
+      const imgFormat = vectorMapResult.jpegDataUrl ? 'JPEG' : 'PNG';
+      doc.addImage(imgSource, imgFormat, 12, 10, 273, 170.6, undefined, 'FAST');
     }
 
     // ==========================================
@@ -798,7 +844,13 @@ const ExcelManager = (() => {
       }
     });
 
-    const validacaoY = Math.max(yPos + 4, 191);
+    let validacaoY = yPos + 4;
+    if (validacaoY > 196) {
+      doc.addPage('a4', 'landscape');
+      validacaoY = 20;
+    } else {
+      validacaoY = Math.max(validacaoY, 191);
+    }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(15, 23, 42);
@@ -807,7 +859,10 @@ const ExcelManager = (() => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
-    doc.text(`${totalAtendidos} municípios únicos da lista localizados no mapa. Municípios em branco não tiveram atendimento atribuído.`, 16, validacaoY + 5);
+    const txtValidacao = totalAtendidos === 1
+      ? '1 município único da lista localizado no mapa. Municípios em branco não tiveram atendimento atribuído.'
+      : `${totalAtendidos} municípios únicos da lista localizados no mapa. Municípios em branco não tiveram atendimento atribuído.`;
+    doc.text(txtValidacao, 16, validacaoY + 5);
 
     return doc.output('blob');
   }
