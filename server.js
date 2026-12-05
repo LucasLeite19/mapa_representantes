@@ -18,7 +18,14 @@ const MIME_TYPES = {
 };
 
 const server = http.createServer(async (req, res) => {
-  let reqPath = decodeURI(req.url.split('?')[0]);
+  let reqPath;
+  try {
+    reqPath = decodeURI(req.url.split('?')[0]);
+  } catch (e) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Requisição inválida');
+    return;
+  }
 
   // Proxy transparente para API do IBGE no ambiente local (elimina bloqueios de CORS)
   if (reqPath.startsWith('/api/ibge/')) {
@@ -33,8 +40,9 @@ const server = http.createServer(async (req, res) => {
       res.end(Buffer.from(data));
       return;
     } catch (err) {
+      console.error('[Proxy IBGE] Falha na consulta:', err);
       res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Erro ao consultar API IBGE: ' + err.message);
+      res.end('Erro ao consultar o serviço de dados geográficos.');
       return;
     }
   }
@@ -43,11 +51,20 @@ const server = http.createServer(async (req, res) => {
     reqPath = '/index.html';
   }
 
-  const filePath = path.join(ROOT, reqPath);
+  // Bloqueia acesso a arquivos ocultos (.env, .git, etc.)
+  const segments = reqPath.split('/').filter(Boolean);
+  if (segments.some(seg => seg.startsWith('.'))) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Acesso proibido');
+    return;
+  }
 
-  // Segurança básica contra directory traversal
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403);
+  const resolvedRoot = path.resolve(ROOT);
+  const filePath = path.resolve(resolvedRoot, '.' + reqPath);
+
+  // Segurança contra directory traversal
+  if (!filePath.startsWith(resolvedRoot + path.sep)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Acesso proibido');
     return;
   }
@@ -55,7 +72,7 @@ const server = http.createServer(async (req, res) => {
   fs.stat(filePath, (err, stats) => {
     if (err || !stats.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Arquivo não encontrado: ' + reqPath);
+      res.end('Arquivo não encontrado');
       return;
     }
 

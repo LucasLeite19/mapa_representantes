@@ -1594,7 +1594,7 @@ const App = (() => {
       await executarImportacaoEmLote(rows);
     } catch (err) {
       console.error(err);
-      showToast(t('toast_erro_planilha') + err.message, 'error');
+      showToast(t('toast_erro_planilha'), 'error');
     }
   }
 
@@ -1782,7 +1782,7 @@ const App = (() => {
       showToast(t('toast_img_ok'), 'success');
     } catch (err) {
       console.error(err);
-      showToast(t('toast_erro_pacote') + err.message, 'error');
+      showToast(t('toast_erro_pacote'), 'error');
     } finally {
       state.isExporting = false;
       if (btnText) btnText.textContent = t('btn_baixar_imagem');
@@ -1829,7 +1829,7 @@ const App = (() => {
       showToast(t('toast_pdf_ok'), 'success');
     } catch (err) {
       console.error(err);
-      showToast(t('toast_erro_pacote') + err.message, 'error');
+      showToast(t('toast_erro_pacote'), 'error');
     } finally {
       state.isExporting = false;
       if (btnText) btnText.textContent = t('btn_baixar_pdf');
@@ -1862,7 +1862,7 @@ const App = (() => {
       showToast(t('toast_excel_ok'), 'success');
     } catch (err) {
       console.error(err);
-      showToast(t('toast_erro_pacote') + err.message, 'error');
+      showToast(t('toast_erro_pacote'), 'error');
     } finally {
       state.isExporting = false;
       if (btnText) btnText.textContent = t('btn_baixar_excel');
@@ -1925,7 +1925,7 @@ const App = (() => {
 
     } catch (err) {
       console.error(err);
-      showToast(t('toast_erro_pacote') + err.message, 'error');
+      showToast(t('toast_erro_pacote'), 'error');
     } finally {
       state.isExporting = false;
       btnText.textContent = t('btn_baixar_pacote');

@@ -1,6 +1,22 @@
 # Arquivo interno de diretrizes de geomarketing corporativo
 PADROES_RELATORIO_GEOMARKETING.md
 
+# Variáveis de ambiente, chaves e segredos (NUNCA versionar)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+secrets.*
+credentials.*
+*.secret
+
+# Configurações locais de assistentes / IDE
+.agents/
+
 # Logs e arquivos locais temporários
 *.log
 .DS_Store

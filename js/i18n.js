@@ -241,7 +241,7 @@ const I18nManager = (() => {
       toast_modelo_baixado: 'Modelo de planilha baixado ({n} cidades).',
       toast_arq_invalido: 'Selecione um arquivo Excel (.xlsx ou .xls).',
       toast_planilha_vazia: 'Nenhuma linha preenchida com Representante e ID IBGE encontrada.',
-      toast_erro_planilha: 'Erro ao ler a planilha: ',
+      toast_erro_planilha: 'Não foi possível ler a planilha. Verifique o formato do arquivo e tente novamente.',
       toast_import_ok: 'Importação concluída! {add} adicionados com sucesso{err}.',
       toast_import_err_part: ', {erros} com falha',
       toast_cadastre_antes: 'Cadastre ao menos um município antes de exportar.',
@@ -249,7 +249,7 @@ const I18nManager = (() => {
       toast_pdf_ok: 'Relatório Executivo em PDF gerado com sucesso!',
       toast_excel_ok: 'Planilha Excel (.xlsx) gerada com sucesso!',
       toast_pacote_ok: 'Pacote completo (.ZIP) gerado com sucesso (PDF + Mapa HD + Excel)!',
-      toast_erro_pacote: 'Erro ao exportar arquivo: '
+      toast_erro_pacote: 'Não foi possível gerar o arquivo de exportação. Tente novamente.'
     },
 
     en: {
@@ -468,7 +468,7 @@ const I18nManager = (() => {
       toast_modelo_baixado: 'Spreadsheet template downloaded ({n} cities).',
       toast_arq_invalido: 'Please select an Excel file (.xlsx or .xls).',
       toast_planilha_vazia: 'No rows filled with Representative and IBGE ID found.',
-      toast_erro_planilha: 'Error reading spreadsheet: ',
+      toast_erro_planilha: 'Could not read the spreadsheet. Check the file format and try again.',
       toast_import_ok: 'Import completed! {add} added successfully{err}.',
       toast_import_err_part: ', {erros} failed',
       toast_cadastre_antes: 'Register at least one municipality before exporting.',
@@ -476,7 +476,7 @@ const I18nManager = (() => {
       toast_pdf_ok: 'Executive PDF Report generated successfully!',
       toast_excel_ok: 'Excel spreadsheet (.xlsx) generated successfully!',
       toast_pacote_ok: 'Full package (.ZIP) generated successfully (PDF + HD Map + Excel)!',
-      toast_erro_pacote: 'Error exporting file: '
+      toast_erro_pacote: 'Could not generate the export file. Please try again.'
     },
 
     es: {
@@ -695,7 +695,7 @@ const I18nManager = (() => {
       toast_modelo_baixado: 'Plantilla descargada ({n} ciudades).',
       toast_arq_invalido: 'Seleccione un archivo Excel (.xlsx o .xls).',
       toast_planilha_vazia: 'No se encontraron filas con Representante e ID IBGE.',
-      toast_erro_planilha: 'Error al leer la plantilla: ',
+      toast_erro_planilha: 'No se pudo leer la plantilla. Verifique el formato del archivo e inténtelo de nuevo.',
       toast_import_ok: '¡Importación completada! {add} agregados con éxito{err}.',
       toast_import_err_part: ', {erros} con error',
       toast_cadastre_antes: 'Registre al menos un municipio antes de exportar.',
@@ -703,7 +703,7 @@ const I18nManager = (() => {
       toast_pdf_ok: '¡Informe Ejecutivo en PDF generado con éxito!',
       toast_excel_ok: '¡Planilla Excel (.xlsx) generada con éxito!',
       toast_pacote_ok: '¡Paquete completo (.ZIP) generado con éxito (PDF + Mapa HD + Excel)!',
-      toast_erro_pacote: 'Error al exportar archivo: '
+      toast_erro_pacote: 'No se pudo generar el archivo de exportación. Inténtelo de nuevo.'
     }
   };
 
